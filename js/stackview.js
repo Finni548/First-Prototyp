@@ -206,8 +206,8 @@ window.StackView = (function () {
     // ---------- 05 Ice volume (der Cube) ----------
     vol = buildVolume(W, DEP);
     P.push({ r: { group: vol.group, W, DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
-      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. Lines above: earlier ice surfaces.`; },
-      legend: `<span class="lg-sw" style="background:#cfe3f7;border:1px solid #8fbfe8"></span>Ice left <span class="lg-sw line"></span>Ice surface in earlier years`,
+      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. The empty glass above shows what has melted.`; },
+      legend: `<span class="lg-sw" style="background:#cfe3f7;border:1px solid #8fbfe8"></span>Ice left <span class="lg-sw" style="border:1px solid #a9adb3;background:none"></span>Melted since 1970`,
       update: (y) => vol.setYear(y) });
     return P;
   }
@@ -239,8 +239,8 @@ window.StackView = (function () {
       top.position.y = h + 0.004;
       rings.forEach((r) => {
         const past = r.y <= year;
-        r.l.visible = past && r.y !== year;
-        r.d.visible = !past && r.major;
+        r.l.visible = false;            // keine grauen Linien über dem Eis
+        r.d.visible = false;
       });
     }
     return { group: g, ice, setYear, lvl, yearAt: (yLocal) => {
