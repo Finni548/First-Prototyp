@@ -479,3 +479,5 @@ body { letter-spacing: .01em; }
 /* All glaciers: Cube so gross wie der Block der Startseite */
 .state-cube .panel-cube { top: 96px; height: calc(100% - 96px); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .state-cube .view-head { z-index: 6; }
+/* Startseite: Block füllt die ganze Seite, Texte liegen leicht hinterlegt darüber */
+.state-overview .home-text { background: rgba(233,234,236,.82); padding: 10px 12px 10px 0; }

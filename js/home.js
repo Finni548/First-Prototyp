@@ -28,12 +28,12 @@ window.Home = (function () {
     const C = (label, route) => ({ label, route });
     const t = {
       overview: { title: null, lede: "", crumbs: [C("Overview")] },
-      cube: { title: `All glaciers in ${s.year}`,
+      cube: { title: `Cube, all glaciers in ${s.year}`,
         lede: "Each layer is one year. Hover a layer to highlight it, click to pin it. The cylinders open single glaciers.",
-        crumbs: [C("Overview", "home"), C("All glaciers")] },
+        crumbs: [C("Overview", "home"), C("Cube")] },
       glacier: g && { title: g.name,
         lede: "The area taken apart year by year: each plate shows the terrain as lines and the ice as a blue area. The highlighted plate is the selected year.",
-        crumbs: [C("Overview", "home"), C("All glaciers", "cube"), C(g.name)] },
+        crumbs: [C("Overview", "home"), C("Cube", "cube"), C(g.name)] },
       map: { title: "Glacier map",
         lede: "Pick a glacier to open its area. Drag to rotate the map, scroll to zoom.",
         crumbs: [C("Overview", "home"), C("Map")] },

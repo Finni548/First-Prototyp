@@ -15,7 +15,7 @@ window.StackView = (function () {
   const v3 = new THREE.Vector3();
   const C = () => Scene3D.C;
 
-  const CAM = { theta: 0.6, phi: 1.17, radius: 41, target: [0.35, 3.55, 0], shift: 0.06 };
+  const CAM = { theta: 0.6, phi: 1.17, radius: 42, target: [0, 3.55, 0], shift: 0.0 };
 
   // ---------------- Ebenen ----------------
   function relief(extra = {}) {
@@ -389,10 +389,11 @@ window.StackView = (function () {
   function init() {
     const box = App.$("stack-stage");
     labels = App.$("stack-labels");
-    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: true, minR: 30, maxR: 70 });
+    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, minR: 10, maxR: 90 });
     stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
     root = new THREE.Group(); stage.scene.add(root);
-    stage.onFrame = () => { if (built) { placeLabels(); glLabels.place(); } };
+    // dreht sich langsam von allein; nicht zoom- oder ziehbar, nur anklickbar
+    stage.onFrame = (dt) => { if (built) { stage.orbit.theta += (dt || 0.016) * 0.05; placeLabels(); glLabels.place(); } };
     bindPointer();
     App.onChange((s, what) => {
       if (what === "route") onRoute(s);
