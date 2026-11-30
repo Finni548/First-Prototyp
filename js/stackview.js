@@ -11,7 +11,7 @@
 window.StackView = (function () {
   const D = GLACIER_DATA;
   const GAP = 1.62, HV = 1.3, NX = 190;
-  let stage, root, plates = [], labels, glLabels, vol, hoverPlate = -1, built = false;
+  let stage, root, plates = [], labels, glLabels, pins = [], paused = false, vol, hoverPlate = -1, built = false;
   const v3 = new THREE.Vector3();
   const C = () => Scene3D.C;
 
@@ -101,7 +101,7 @@ window.StackView = (function () {
     // ---------- 01 Map ----------
     const map = relief({ border: true, nx: 260, vscale: 0.45 });
     P.push({ r: map, key: "map", num: "01", title: "Map",
-      text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Pick a glacier to open it.`,
+      text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Point at a pin to see the glacier, click to open it.`,
       legend: `<span class="lg-sw" style="background:#8fbfe8"></span>Glacier ice <span class="lg-sw lake"></span>Lakes`,
       update: (y) => map.setYear(y) });
     const W = map.W, DEP = map.DEP;
@@ -284,17 +284,37 @@ window.StackView = (function () {
       </div>`).join("") + `<svg class="sk-lines"></svg>`;
     plates.forEach((p, i) => { p.el = labels.querySelector(`.sk-label[data-i="${i}"]`); p.el.addEventListener("mouseenter", () => setHover(i)); p.el.addEventListener("mouseleave", () => setHover(-1)); });
 
-    // Gletscher-Beschriftung auf der Karten-Ebene
-    const map = plates[0];
-    glLabels = Scene3D.createLabels(App.$("stack-glabels"), stage, {
-      avoid: [".sk-label", ".view-head", ".home-text"], minLead: 18, steps: 10,
-      onClick: (it) => App.openGlacier(it.id)
+    // Karten-Pins: einer für jeden Gletscher mit Daten. Name erst beim Darüberfahren, Klick öffnet ihn.
+    const map = plates[0], layer = App.$("stack-glabels");
+    const PIN = `<svg viewBox="0 0 16 22" width="16" height="22" aria-hidden="true"><path d="M8 21.5C8 21.5 1 13.2 1 8a7 7 0 0 1 14 0c0 5.2-7 13.5-7 13.5z"/><circle cx="8" cy="8" r="2.6"/></svg>`;
+    layer.innerHTML = D.glaciers.map((g) => `<button class="pin" data-id="${g.id}" aria-label="${g.name}">${PIN}<span class="pin-tip"><b>${g.name}</b><span class="pin-val"></span></span></button>`).join("");
+    pins = D.glaciers.map((g) => {
+      const el = layer.querySelector(`.pin[data-id="${g.id}"]`);
+      el.addEventListener("click", (e) => { e.stopPropagation(); App.openGlacier(g.id); });
+      el.addEventListener("mouseenter", () => setHover(0));
+      el.addEventListener("mouseleave", () => setHover(-1));
+      return { g, el, val: el.querySelector(".pin-val"), p: new THREE.Vector3() };
     });
-    glLabels.set(D.glaciers.filter((g) => g.a1973 > 5.5).map((g) => ({
-      id: g.id, name: g.name, rank: g.a1973, small: g.a1973 < 15,
-      pos: () => new THREE.Vector3(map.r.lonToX(g.lon), map.r.heightAt(g.lon, g.lat) + map.y + 0.02, map.r.latToZ(g.lat)),
-      val: () => { const a = D.area(g, App.state.year); return a > 0 ? App.fmt(a) + " km²" : "gone"; }
-    })));
+    glLabels = { refresh() {
+      pins.forEach((q) => {
+        const a = D.area(q.g, App.state.year);
+        q.val.textContent = a > 0 ? `${App.fmt(a)} km² in ${App.state.year}` : `gone in ${App.state.year}`;
+        q.el.classList.toggle("gone", !(a > 0));
+      });
+    }, place() {
+      const w = stage.container.clientWidth, h = stage.container.clientHeight;
+      const placed = [];
+      pins.forEach((q) => {
+        q.p.set(map.r.lonToX(q.g.lon), map.r.heightAt(q.g.lon, q.g.lat) + map.y + 0.03, map.r.latToZ(q.g.lat)).applyMatrix4(root.matrixWorld).project(stage.camera);
+        let sx = (q.p.x * 0.5 + 0.5) * w;
+        const sy = (-q.p.y * 0.5 + 0.5) * h;
+        // Pins, die fast auf dem gleichen Punkt stehen, leicht zur Seite schieben, damit jeder anklickbar bleibt
+        for (let tries = 0; tries < 4 && placed.some((o) => Math.abs(o[0] - sx) < 12 && Math.abs(o[1] - sy) < 12); tries++) sx += 13;
+        placed.push([sx, sy]);
+        q.el.style.transform = `translate(${sx}px, ${sy}px)`;
+        q.el.style.zIndex = q.el.matches(":hover") ? 999 : Math.round(sy);   // weiter vorne = darüber
+      });
+    } };
     built = true;
     update(App.state.year);
   }
@@ -393,7 +413,7 @@ window.StackView = (function () {
     stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
     root = new THREE.Group(); stage.scene.add(root);
     // dreht sich langsam von allein; nicht zoom- oder ziehbar, nur anklickbar
-    stage.onFrame = (dt) => { if (built) { stage.orbit.theta += (dt || 0.016) * 0.05; placeLabels(); glLabels.place(); } };
+    stage.onFrame = (dt) => { if (built) { if (!paused) stage.orbit.theta += (dt || 0.016) * 0.05; placeLabels(); glLabels.place(); } };
     bindPointer();
     App.onChange((s, what) => {
       if (what === "route") onRoute(s);

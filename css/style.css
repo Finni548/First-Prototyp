@@ -481,3 +481,19 @@ body { letter-spacing: .01em; }
 .state-cube .view-head { z-index: 6; }
 /* Startseite: Block füllt die ganze Seite, Texte liegen leicht hinterlegt darüber */
 .state-overview .home-text { background: rgba(233,234,236,.82); padding: 10px 12px 10px 0; }
+
+/* Karten-Pins auf der Startseite */
+#stack-glabels .pin { position: absolute; left: 0; top: 0; width: 16px; height: 22px; margin: -22px 0 0 -8px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+#stack-glabels .pin svg { display: block; overflow: visible; transition: transform .15s ease; transform-origin: 50% 100%; }
+#stack-glabels .pin path { fill: var(--blue); stroke: #fff; stroke-width: 1.2; }
+#stack-glabels .pin circle { fill: #fff; }
+#stack-glabels .pin.gone path { fill: var(--ink-2); }
+#stack-glabels .pin:hover, #stack-glabels .pin:focus-visible { z-index: 5; outline: none; }
+#stack-glabels .pin:hover svg, #stack-glabels .pin:focus-visible svg { transform: scale(1.3); }
+.pin-tip { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); white-space: nowrap; background: var(--white, #f4f5f6); border: 1px solid var(--rule-2); padding: 6px 9px; text-align: left; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.4; opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.pin-tip b { display: block; font-weight: 500; font-size: var(--fs-s); color: var(--ink); }
+#stack-glabels .pin:hover .pin-tip, #stack-glabels .pin:focus-visible .pin-tip { opacity: 1; }
+/* Pins: nur die Pin-Form ist klickbar, Texte darüber lassen Klicks durch */
+#stack-glabels .pin { pointer-events: none; }
+#stack-glabels .pin svg path { pointer-events: auto; }
+.state-overview .view-head, .state-overview .view-head *, .state-overview .home-text { pointer-events: none; }
