@@ -485,7 +485,8 @@ body { letter-spacing: .01em; }
 /* Karten-Pins auf der Startseite */
 .pin-layer .pin { position: absolute; left: 0; top: 0; width: 16px; height: 22px; margin: -22px 0 0 -8px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
 .pin-layer .pin svg { display: block; overflow: visible; transition: transform .15s ease; transform-origin: 50% 100%; }
-.pin-layer .pin path { fill: var(--blue); stroke: #fff; stroke-width: 1.2; }
+.pin-layer .pin path { fill: #9fc2f0; stroke: #fff; stroke-width: 1.2; }
+.pin-layer .pin:hover path, .pin-layer .pin:focus-visible path { fill: #7fadeb; }
 .pin-layer .pin circle { fill: #fff; }
 .pin-layer .pin.gone path { fill: var(--ink-2); }
 .pin-layer .pin:hover, .pin-layer .pin:focus-visible { z-index: 5; outline: none; }
@@ -499,3 +500,17 @@ body { letter-spacing: .01em; }
 .state-overview .view-head, .state-overview .view-head *, .state-overview .home-text { pointer-events: none; }
 .pin-layer { position: absolute; inset: 0; pointer-events: none; }
 .pin-layer[hidden] { display: none; }
+
+/* Startseite: auf eine Ebene hineingezoomt */
+.stack-back { position: absolute; left: 49px; top: 176px; z-index: 6; display: inline-flex; align-items: center; gap: 10px; height: 32px; padding: 0 14px 0 0; border: 0; background: none; font: inherit; font-size: var(--fs-s); color: var(--ink); cursor: pointer; }
+.stack-back span { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--ink); background: var(--white, #f4f5f6); }
+.stack-back:hover span, .stack-back:focus-visible span { border-color: var(--blue); color: var(--blue); }
+.stack-back:focus-visible { outline: none; }
+.stack-back[hidden] { display: none; }
+.sk-label { transition: opacity .4s ease; }
+.sk-label.dim { opacity: .28; }
+.pin-layer.faded { opacity: .12; pointer-events: none; }
+.pin-layer.faded .pin svg path { pointer-events: none; }
+.stack.is-focus ~ .home-text, .state-overview .stack.is-focus + * { }
+.state-overview .home-text { transition: opacity .4s ease; }
+.page-home:has(.stack.is-focus) .home-text { opacity: 0; }

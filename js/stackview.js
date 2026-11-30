@@ -11,7 +11,7 @@
 window.StackView = (function () {
   const D = GLACIER_DATA;
   const GAP = 1.62, HV = 1.3, NX = 190;
-  let stage, root, plates = [], labels, glLabels, pins = [], paused = false, vol, hoverPlate = -1, built = false;
+  let cornerLines, stage, root, plates = [], labels, glLabels, pins = [], paused = false, focus = -1, backBtn, vol, hoverPlate = -1, built = false;
   const v3 = new THREE.Vector3();
   const C = () => Scene3D.C;
 
@@ -102,7 +102,7 @@ window.StackView = (function () {
     const map = relief({ border: true, nx: 260, vscale: 0.45 });
     P.push({ r: map, key: "map", num: "01", title: "Map",
       text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Point at a pin to see the glacier, click to open it.`,
-      legend: `<span class="lg-sw" style="background:#8fbfe8"></span>Glacier ice <span class="lg-sw lake"></span>Lakes`,
+      legend: `<span class="lg-sw" style="background:#2341b5"></span>Glacier ice <span class="lg-sw" style="background:#9fc2f0;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></span>Glacier with data <span class="lg-sw lake"></span>Lakes`,
       update: (y) => map.setYear(y) });
     const W = map.W, DEP = map.DEP;
 
@@ -274,7 +274,7 @@ window.StackView = (function () {
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => pts.push(new THREE.Vector3(sx * W / 2, 0, sz * DEP / 2), new THREE.Vector3(sx * W / 2, yTop, sz * DEP / 2)));
     const lg = new THREE.BufferGeometry().setFromPoints(pts);
     const lines = new THREE.LineSegments(lg, new THREE.LineDashedMaterial({ color: C().ink, transparent: true, opacity: 0.35, dashSize: 0.07, gapSize: 0.09 }));
-    lines.computeLineDistances(); root.add(lines);
+    lines.computeLineDistances(); root.add(lines); cornerLines = lines;
 
     // Beschriftung rechts
     labels.innerHTML = plates.map((p, i) => `
@@ -291,8 +291,8 @@ window.StackView = (function () {
     pins = D.glaciers.map((g) => {
       const el = layer.querySelector(`.pin[data-id="${g.id}"]`);
       el.addEventListener("click", (e) => { e.stopPropagation(); App.openGlacier(g.id); });
-      el.addEventListener("mouseenter", () => setHover(0));
-      el.addEventListener("mouseleave", () => setHover(-1));
+      el.addEventListener("mouseenter", () => { setHover(0); showOutline(g); });
+      el.addEventListener("mouseleave", () => { setHover(-1); showOutline(null); });
       return { g, el, val: el.querySelector(".pin-val"), p: new THREE.Vector3() };
     });
     glLabels = { refresh() {
@@ -305,7 +305,7 @@ window.StackView = (function () {
       const w = stage.container.clientWidth, h = stage.container.clientHeight;
       const placed = [];
       pins.forEach((q) => {
-        q.p.set(map.r.lonToX(q.g.lon), map.r.heightAt(q.g.lon, q.g.lat) + map.y + 0.03, map.r.latToZ(q.g.lat)).applyMatrix4(root.matrixWorld).project(stage.camera);
+        q.p.set(map.r.lonToX(q.g.pinLon), map.r.heightAt(q.g.pinLon, q.g.pinLat) + map.y + 0.03, map.r.latToZ(q.g.pinLat)).applyMatrix4(root.matrixWorld).project(stage.camera);
         let sx = (q.p.x * 0.5 + 0.5) * w;
         const sy = (-q.p.y * 0.5 + 0.5) * h;
         // Pins, die fast auf dem gleichen Punkt stehen, leicht zur Seite schieben, damit jeder anklickbar bleibt
@@ -388,9 +388,10 @@ window.StackView = (function () {
       if (stage.moved > 6) return;
       const p = pick(e);
       if (!p) return;
+      // erster Klick auf eine Ebene: hineinzoomen
+      if (focus !== p.i) { focusPlate(p.i); return; }
       if (plates[p.i].isVol) { Timeline.stop(); App.setYear(vol.yearAt(p.hit.point.y - plates[p.i].y)); }
-      else {
-        // nächster Gletscher zur Klickstelle
+      else if (plates[p.i].key === "map") {
         const map = plates[p.i].r, x = p.hit.point.x, z = p.hit.point.z;
         let best = null, bd = 1e9;
         D.glaciers.forEach((g) => { const d = Math.hypot(map.lonToX(g.lon) - x, map.latToZ(g.lat) - z); if (d < bd) { bd = d; best = g; } });
@@ -399,21 +400,66 @@ window.StackView = (function () {
     });
   }
 
+  // Umriss des Gletschers unter dem Pin hervorheben
+  let outline = null;
+  function showOutline(g) {
+    const map = plates[0];
+    if (outline) { map.r.group.remove(outline); outline = null; }
+    if (!g) return;
+    outline = Scene3D.glacierOutline(map.r, g, App.state.year, 0xffffff, 1);
+    map.r.group.add(outline);
+  }
+
+  // ---------------- Hineinzoomen auf eine Ebene ----------------
+  function fadePlate(p, on) {
+    p.r.group.traverse((o) => {
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      mats.forEach((m) => {
+        if (m.userData.op0 == null) { m.userData.op0 = m.opacity; m.userData.tr0 = m.transparent; m.userData.dw0 = m.depthWrite; }
+        m.transparent = on ? true : m.userData.tr0;
+        m.opacity = on ? m.userData.op0 * 0.14 : m.userData.op0;
+        m.depthWrite = on ? false : m.userData.dw0;
+        m.needsUpdate = true;
+      });
+    });
+  }
+  function focusPlate(i) {
+    focus = i;
+    plates.forEach((p, j) => { fadePlate(p, i >= 0 && j !== i); p.el.classList.toggle("dim", i >= 0 && j !== i); });
+    cornerLines.material.opacity = i >= 0 ? 0.08 : 0.35;
+    App.$("stack-glabels").classList.toggle("faded", i >= 0 && plates[i].key !== "map");
+    App.$("stack").classList.toggle("is-focus", i >= 0);
+    backBtn.hidden = i < 0;
+    App.hideTip();
+    if (i >= 0) {
+      const p = plates[i], yy = p.y + (p.isVol ? HV * 0.45 : 0.1);
+      stage.orbit.minR = 12; stage.orbit.maxR = 40;
+      stage.flyTo({ phi: 0.72, radius: 28, target: [0, yy, 0], shift: 0.04 });
+    } else {
+      stage.orbit.minR = 26; stage.orbit.maxR = 60;
+      stage.flyTo({ phi: CAM.phi, radius: CAM.radius, target: CAM.target, shift: CAM.shift });
+    }
+  }
+
   function onRoute(s) {
     const on = s.mode === "overview";
     stage.active = on;
     if (on && !built) build();
+    if (!on && built && focus >= 0) focusPlate(-1);
     if (on) { stage.resize(); }
   }
 
   function init() {
     const box = App.$("stack-stage");
     labels = App.$("stack-labels");
-    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, minR: 10, maxR: 90, near: 15, far: 90 });
+    backBtn = App.$("stack-back");
+    backBtn.addEventListener("click", () => focusPlate(-1));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && focus >= 0 && App.state.mode === "overview") focusPlate(-1); });
+    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, zoomable: true, minR: 26, maxR: 60, near: 2, far: 120 });
     stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
     root = new THREE.Group(); stage.scene.add(root);
     // dreht sich langsam von allein; nicht zoom- oder ziehbar, nur anklickbar
-    stage.onFrame = (dt) => { if (built) { if (!paused) stage.orbit.theta += (dt || 0.016) * 0.05; placeLabels(); glLabels.place(); } };
+    stage.onFrame = (dt) => { if (built) { if (!paused && focus < 0) stage.orbit.theta += (dt || 0.016) * 0.05; placeLabels(); glLabels.place(); } };
     bindPointer();
     App.onChange((s, what) => {
       if (what === "route") onRoute(s);

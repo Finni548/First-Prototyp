@@ -94,11 +94,15 @@ window.MapView = (function () {
     if (own) stage.flyTo(CAM[mode]); else stage.flyTo({ ...flatCam(), shift: 0 });
     setLabels(mode);
     updateYear();
+    setOutlines(null);
   }
   function updateYear() {
     dio.setYear(App.state.year);
     if (area) { area.r.setYear(App.state.year); }
     labels.refresh(App.state.core);
+    const inv = App.state.year >= 2023 ? "2023" : App.state.year >= 2016 ? "2016" : "1973";
+    if (outlines && outlines.userData.inv !== inv) { setOutlines(); }
+    if (outlines) outlines.userData.inv = inv;
     pins.forEach((q) => {
       const a = D.area(q.o.g, App.state.year);
       q.val.textContent = a > 0 ? `${App.fmt(a)} km² in ${App.state.year}` : `gone in ${q.o.g.goneYear}`;
@@ -115,13 +119,26 @@ window.MapView = (function () {
     pins = dio.glaciers.map((o) => {
       const el = pinLayer.querySelector(`.pin[data-id="${o.g.id}"]`);
       el.addEventListener("click", (e) => { e.stopPropagation(); App.go("area/" + o.g.id); });
+      el.addEventListener("mouseenter", () => setOutlines(o.g));
+      el.addEventListener("mouseleave", () => setOutlines(null));
       return { o, el, val: el.querySelector(".pin-val"), p: new THREE.Vector3() };
     });
   }
+  // Umrisse aller Gletscher mit Daten (hellblau), der unter der Maus weiss
+  let outlines = null, hoverG = null;
+  function setOutlines(hg) {
+    hoverG = hg === undefined ? hoverG : hg;
+    if (outlines) { dio.group.remove(outlines); outlines.traverse((o) => o.geometry && o.geometry.dispose()); outlines = null; }
+    if (App.state.mode !== "map") return;
+    outlines = new THREE.Group();
+    dio.glaciers.forEach((o) => outlines.add(Scene3D.glacierOutline(dio, o.g, App.state.year, o.g === hoverG ? 0xffffff : 0x9fc2f0, o.g === hoverG ? 1 : 0.85)));
+    dio.group.add(outlines);
+  }
+
   function placePins() {
     const w = stage.container.clientWidth, h = stage.container.clientHeight, placed = [];
     pins.forEach((q) => {
-      q.p.set(q.o.x, q.o.y + 0.03, q.o.z).applyMatrix4(dio.group.matrixWorld).project(stage.camera);
+      q.p.set(dio.lonToX(q.o.g.pinLon), dio.heightAt(q.o.g.pinLon, q.o.g.pinLat) + 0.03, dio.latToZ(q.o.g.pinLat)).applyMatrix4(dio.group.matrixWorld).project(stage.camera);
       let sx = (q.p.x * 0.5 + 0.5) * w;
       const sy = (-q.p.y * 0.5 + 0.5) * h;
       for (let t = 0; t < 4 && placed.some((a) => Math.abs(a[0] - sx) < 12 && Math.abs(a[1] - sy) < 12); t++) sx += 13;
@@ -145,7 +162,7 @@ window.MapView = (function () {
     stage.orbit.minPhi = 0.0001;
     // ruhigeres Licht: die Karte soll wie eine Schummerung auf grauem Papier wirken
     stage.scene.children.forEach((l) => { if (l.isLight) l.intensity *= 0.8; });
-    dio = Scene3D.buildRelief({ glassH: 2.4 });
+    dio = Scene3D.buildRelief({ glassH: 2.4, nx: 480, vscale: 0.75 });
     stage.scene.add(dio.group);
     if (dio.glass) dio.glass.visible = false;
     if (dio.shadow) dio.shadow.visible = false;

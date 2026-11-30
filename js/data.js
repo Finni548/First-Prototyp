@@ -75,7 +75,9 @@ window.GLACIER_DATA = (function () {
   glaciers.forEach((g) => {
     const r = G.glaciers[g.id];
     if (!r) return;
-    Object.assign(g, { sgi: r.sgi, a1973: r.a1973, a2016: r.a2016, a2023: r.a2023, lon: r.lon, lat: r.lat, bbox: r.bbox, coreSites: r.cores });
+    Object.assign(g, { sgi: r.sgi, a1973: r.a1973, a2016: r.a2016, a2023: r.a2023, lon: r.lon, lat: r.lat, bbox: r.bbox, coreSites: r.cores, outline: r.outline,
+      // Pin-Spitze: Punkt tief im Eis von 2023 (bleibt auch beim Schrumpfen auf dem Gletscher)
+      pinLon: r.cores ? r.cores[0][0] : r.lon, pinLat: r.cores ? r.cores[0][1] : r.lat });
     const L = G.length[g.id];
     if (L && L.gaps <= 5) g.length = L;
   });

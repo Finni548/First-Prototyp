@@ -16,8 +16,8 @@ window.Scene3D = (function () {
     out:    new THREE.Color("#dcdee4"),
     outHi:  new THREE.Color("#dcdee4"),
     lake:   new THREE.Color("#c3d6e8"),
-    ice:    new THREE.Color("#8fbfe8"),
-    iceHi:  new THREE.Color("#d6e8f7"),
+    ice:    new THREE.Color("#2341b5"),
+    iceHi:  new THREE.Color("#3f5fd4"),
     side:   new THREE.Color("#dadbdd"),
     sideLo: new THREE.Color("#c3c5c9"),
     ink:    new THREE.Color("#2a2f37"),
@@ -142,6 +142,25 @@ window.Scene3D = (function () {
     for (let k = 0; k < s.length; k++) s[k] = cov[k] >= 0.5 ? -(toRock[k] - 0.5) : toIce[k] - 0.5;
     return s;
   }
+  // Umriss eines Gletschers (echtes Inventar, das zum Jahr passt) als Linie auf einem Relief
+  function glacierOutline(rel, g, year, color, opacity = 1) {
+    const yr = year >= 2023 ? "2023" : year >= 2016 ? "2016" : "1973";
+    const O = g.outline || {}, rings = O[yr] || O["2023"] || O["2016"] || O["1973"] || [];
+    const grp = new THREE.Group(), mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+    rings.forEach((r) => {
+      const pts = []; let x = 0, y = 0;
+      for (let i = 0; i < r.length; i += 2) {
+        x += r[i]; y += r[i + 1];
+        const lon = x / D.Q, lat = y / D.Q;
+        pts.push(new THREE.Vector3(rel.lonToX(lon), rel.heightAt(lon, lat) + 0.015, rel.latToZ(lat)));
+      }
+      const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mat);
+      l.renderOrder = 20; grp.add(l);
+    });
+    grp.userData.inv = yr;
+    return grp;
+  }
+
   // Zeit → zwischen welchen Inventaren, wie weit (folgt der gesamten Gletscherfläche der Schweiz)
   function invPhase(y) {
     const A = D.chArea;
@@ -153,7 +172,7 @@ window.Scene3D = (function () {
   // Eisfeld für einen Ausschnitt: liefert fieldAt(year) → Float32Array (0 = kein Eis, 0.25 = Rand, 1 = dick)
   function makeIceField(lon0, lon1, lat0, lat1, nx, ny) {
     const cellKm = (lon1 - lon0) / (nx - 1) * KX;
-    const fine = cellKm < 0.45;
+    const fine = cellKm < 0.9;
     const cov = INV_YEARS.map((yr) => iceCoverage(yr, lon0, lon1, lat0, lat1, nx, ny, fine ? 2 : 4));
     const sdf = fine ? cov.map((c) => signedDist(c, nx, ny)) : null;
     const RAMP = 3.5;
@@ -196,7 +215,7 @@ window.Scene3D = (function () {
       autoRotate: 0, vTheta: 0, vPhi: 0
     };
     const st = { renderer, scene, camera, orbit, container, active: true, onFrame: null, dragging: false, moved: 0,
-                 interactive: !!opt.interactive, shift: opt.shift || 0, goal: null, w: 1, h: 1 };
+                 interactive: !!opt.interactive, zoomable: !!opt.zoomable, shift: opt.shift || 0, goal: null, w: 1, h: 1 };
 
     function place() {
       const o = orbit;
@@ -249,7 +268,7 @@ window.Scene3D = (function () {
     });
     const up = (e) => { st.dragging = false; el.classList.remove("grabbing"); try { el.releasePointerCapture(e.pointerId); } catch (_) {} };
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-    el.addEventListener("wheel", (e) => { if (!st.interactive) return; e.preventDefault(); st.goal = null; orbit.radius *= 1 + Math.sign(e.deltaY) * 0.08; }, { passive: false });
+    el.addEventListener("wheel", (e) => { if (!st.interactive && !st.zoomable) return; e.preventDefault(); st.goal = null; orbit.radius *= 1 + Math.sign(e.deltaY) * 0.08; }, { passive: false });
 
     new ResizeObserver(resize).observe(container);
     resize(); place();
@@ -484,7 +503,7 @@ window.Scene3D = (function () {
       touched.forEach((k) => {
         const f = ice.get(k) || 0;
         tmp.setRGB(base[k * 3], base[k * 3 + 1], base[k * 3 + 2]);
-        if (f > 0) tmp.lerp(C.ice.clone().lerp(C.iceHi, Math.min(1, EL[k] / 4200)), Math.min(1, f * 1.6));
+        if (f > 0) tmp.lerp(C.ice.clone().lerp(C.iceHi, Math.min(1, EL[k] / 4200)), Math.min(1, 0.55 + f * 2));
         col.setXYZ(k, tmp.r, tmp.g, tmp.b);
       });
       col.needsUpdate = true;
@@ -666,5 +685,5 @@ window.Scene3D = (function () {
     return { set, refresh, place, clear: () => { layer.innerHTML = ""; items = []; } };
   }
 
-  return { makeIceField, maskAt, createStage, buildRelief, buildIceCube, makeCore, glassBox, ringLine, groundShadow, createLabels, elevAt, C, KX, KY };
+  return { glacierOutline, makeIceField, maskAt, createStage, buildRelief, buildIceCube, makeCore, glassBox, ringLine, groundShadow, createLabels, elevAt, C, KX, KY };
 })();

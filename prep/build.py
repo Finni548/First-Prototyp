@@ -81,6 +81,17 @@ for gid,sid in ours.items():
         if not pts: break
         best=max(pts,key=lambda p:min((p[0]-c[0])**2+(p[1]-c[1])**2 for c in chosen)); chosen.append(best)
     rec["cores"]=[[round(v,5) for v in tr.transform(*c)] for c in chosen]
+    # Umrisse dieses Gletschers je Inventar (für die Hervorhebung beim Darüberfahren)
+    rec["outline"]={}
+    for yr in ("1973","2016","2023"):
+        gs=[g for s_,g in inv[yr] if s_==sid]
+        if not gs: continue
+        u=unary_union(gs).simplify(15,preserve_topology=True)
+        rings=[]
+        for p in (u.geoms if isinstance(u,MultiPolygon) else [u]):
+            if p.area<20000: continue
+            rings.append(enc_ring(list(p.exterior.coords)))
+        rec["outline"][yr]=rings
     gl[gid]=rec
     print(gid,rec)
 
