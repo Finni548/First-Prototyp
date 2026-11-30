@@ -66,13 +66,9 @@ window.MapView = (function () {
   // ---------- Beschriftungen ----------
   function setLabels(mode) {
     const v = new THREE.Vector3();
+    pinLayer.hidden = mode !== "map";
     if (mode === "map") {
-      labels.set(dio.glaciers.map((o) => ({
-        id: o.g.id, name: o.g.name, rank: o.g.a1973, small: o.g.a1973 < 8,
-        pos: () => v.set(o.x, o.y + 0.02, o.z).clone(),
-        val: () => { const a = D.area(o.g, App.state.year); return a > 0 ? App.fmt(a) + " km²" : "gone in " + o.g.goneYear; },
-        gone: () => D.area(o.g, App.state.year) <= 0
-      })));
+      labels.clear();   // auf der Karte: Pins statt Punkte, Name erst beim Darüberfahren
     } else if (mode === "area" && area) {
       labels.set(area.cores.map(({ c, mesh }) => ({
         id: c.id, name: c.name, rank: c.real ? 100 : 10,
@@ -103,6 +99,36 @@ window.MapView = (function () {
     dio.setYear(App.state.year);
     if (area) { area.r.setYear(App.state.year); }
     labels.refresh(App.state.core);
+    pins.forEach((q) => {
+      const a = D.area(q.o.g, App.state.year);
+      q.val.textContent = a > 0 ? `${App.fmt(a)} km² in ${App.state.year}` : `gone in ${q.o.g.goneYear}`;
+      q.el.classList.toggle("gone", !(a > 0));
+    });
+  }
+
+  // ---------- Karten-Pins (wie auf der Startseite) ----------
+  let pinLayer, pins = [];
+  function buildPins() {
+    pinLayer = App.$("map-pins");
+    const PIN = `<svg viewBox="0 0 16 22" width="16" height="22" aria-hidden="true"><path d="M8 21.5C8 21.5 1 13.2 1 8a7 7 0 0 1 14 0c0 5.2-7 13.5-7 13.5z"/><circle cx="8" cy="8" r="2.6"/></svg>`;
+    pinLayer.innerHTML = dio.glaciers.map((o) => `<button class="pin" data-id="${o.g.id}" aria-label="${o.g.name}">${PIN}<span class="pin-tip"><b>${o.g.name}</b><span class="pin-val"></span></span></button>`).join("");
+    pins = dio.glaciers.map((o) => {
+      const el = pinLayer.querySelector(`.pin[data-id="${o.g.id}"]`);
+      el.addEventListener("click", (e) => { e.stopPropagation(); App.go("area/" + o.g.id); });
+      return { o, el, val: el.querySelector(".pin-val"), p: new THREE.Vector3() };
+    });
+  }
+  function placePins() {
+    const w = stage.container.clientWidth, h = stage.container.clientHeight, placed = [];
+    pins.forEach((q) => {
+      q.p.set(q.o.x, q.o.y + 0.03, q.o.z).applyMatrix4(dio.group.matrixWorld).project(stage.camera);
+      let sx = (q.p.x * 0.5 + 0.5) * w;
+      const sy = (-q.p.y * 0.5 + 0.5) * h;
+      for (let t = 0; t < 4 && placed.some((a) => Math.abs(a[0] - sx) < 12 && Math.abs(a[1] - sy) < 12); t++) sx += 13;
+      placed.push([sx, sy]);
+      q.el.style.transform = `translate(${sx}px, ${sy}px)`;
+      q.el.style.zIndex = q.el.matches(":hover") ? 999 : Math.round(sy);
+    });
   }
 
   function pick(e) {
@@ -132,6 +158,7 @@ window.MapView = (function () {
       }
     });
 
+    buildPins();
     const panel = App.$("panel-map");
     stage.onFrame = () => {
       const m = App.state.mode;
@@ -140,6 +167,7 @@ window.MapView = (function () {
         stage.goal = { theta: c.theta, phi: c.phi, radius: c.radius, target: new THREE.Vector3(...c.target), shift: 0 };
       }
       if (m === "map" || m === "area") labels.place(App.state.core);
+      if (m === "map") placePins();
     };
     stage.renderer.domElement.addEventListener("pointerup", pick);
     panel.addEventListener("click", () => {

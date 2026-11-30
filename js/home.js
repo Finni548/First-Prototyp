@@ -35,7 +35,7 @@ window.Home = (function () {
         lede: "The area taken apart year by year: each plate shows the terrain as lines and the ice as a blue area. The highlighted plate is the selected year.",
         crumbs: [C("Overview", "home"), C("Cube", "cube"), C(g.name)] },
       map: { title: "Glacier map",
-        lede: "Pick a glacier to open its area. Drag to rotate the map, scroll to zoom.",
+        lede: "Point at a pin to see the glacier, click to open its area. Drag to rotate the map, scroll to zoom.",
         crumbs: [C("Overview", "home"), C("Map")] },
       area: g && { title: g.name,
         lede: "Contour lines every 100 m. The cylinders are drill sites; blue marks real ice cores.",
