@@ -160,7 +160,7 @@ window.Scene3D = (function () {
     const any = new Uint8Array(nx * ny);
     for (let k = 0; k < any.length; k++) if (cov[0][k] > 0 || cov[1][k] > 0 || cov[2][k] > 0 || (sdf && (sdf[0][k] < 2 || sdf[1][k] < 2 || sdf[2][k] < 2))) any[k] = 1;
     return {
-      fine, any,
+      fine, any, cov, phase: invPhase,
       at(y) {
         const { a, b, t } = invPhase(y), f = new Float32Array(nx * ny);
         for (let k = 0; k < f.length; k++) {

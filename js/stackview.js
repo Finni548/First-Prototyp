@@ -10,16 +10,16 @@
    ========================================================================= */
 window.StackView = (function () {
   const D = GLACIER_DATA;
-  const GAP = 2.05, HV = 1.45, NX = 190;
+  const GAP = 1.62, HV = 1.3, NX = 190;
   let stage, root, plates = [], labels, glLabels, vol, hoverPlate = -1, built = false;
   const v3 = new THREE.Vector3();
   const C = () => Scene3D.C;
 
-  const CAM = { theta: 0.6, phi: 1.17, radius: 40, target: [0.35, 3.45, 0], shift: 0.06 };
+  const CAM = { theta: 0.6, phi: 1.17, radius: 41, target: [0.35, 3.55, 0], shift: 0.06 };
 
   // ---------------- Ebenen ----------------
   function relief(extra = {}) {
-    return Scene3D.buildRelief({ nx: NX, width: 10, vscale: 0.62, base: -0.16, glass: false, shadow: false, ...extra });
+    return Scene3D.buildRelief({ nx: NX, width: 10, vscale: 0.38, base: -0.16, glass: false, shadow: false, ...extra });
   }
 
   function paint(r, fn) {
@@ -34,54 +34,90 @@ window.StackView = (function () {
   const outside = (r, k) => r.MK[k] !== 1;
   const fadeOut = (r, k, c) => { if (outside(r, k)) c.lerp(new THREE.Color("#e6e8eb"), r.MK[k] === 2 ? 0.2 : 0.75); };
 
+  // Höhenstufen (oben = hoch). Jede Ebene zeigt nur das Eis in ihrer Höhe.
+  const BANDS = [
+    { lo: 3500, hi: 9999, title: "Above 3500 m" },
+    { lo: 3000, hi: 3500, title: "3000 – 3500 m" },
+    { lo: 2500, hi: 3000, title: "2500 – 3000 m" },
+    { lo: 0,    hi: 2500, title: "Below 2500 m" }
+  ];
+  const ICE_RGB = [46, 72, 207], LOST_RGB = [150, 170, 215], BAND_RGB = [214, 217, 223];
+
+  // feines Raster für die ganze Schweiz: Höhe + echtes Eis (SGI) je Zelle
+  function fineGrid() {
+    const T = window.SWISS_TERRAIN, FN = 1000;
+    const kmX = (T.lon1 - T.lon0) * 111.32 * Math.cos(46.8 * Math.PI / 180), kmY = (T.lat1 - T.lat0) * 110.57;
+    const FY = Math.round(FN * kmY / kmX);
+    const E = new Float32Array(FN * FY);
+    for (let j = 0; j < FY; j++) for (let i = 0; i < FN; i++)
+      E[j * FN + i] = Scene3D.elevAt(T.lon0 + (T.lon1 - T.lon0) * i / (FN - 1), T.lat1 - (T.lat1 - T.lat0) * j / (FY - 1));
+    const band = new Uint8Array(FN * FY);
+    for (let k = 0; k < E.length; k++) band[k] = E[k] >= 3500 ? 0 : E[k] >= 3000 ? 1 : E[k] >= 2500 ? 2 : 3;
+    const field = Scene3D.makeIceField(T.lon0, T.lon1, T.lat0, T.lat1, FN, FY);
+    const cellKm2 = (kmX / (FN - 1)) * (kmY / (FY - 1));
+    return { FN, FY, E, band, field, cellKm2, f73: field.at(1973) };
+  }
+
   function buildPlates() {
+    const G = fineGrid();
     const P = [];
-    // 01 Karte
-    const map = relief({ border: true, nx: 260 });
-    P.push({ r: map, key: "map", num: "01", title: "Map",
-      text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Pick a glacier to open it.`,
-      legend: `<span class="lg-sw" style="background:#8fbfe8"></span>Glacier ice <span class="lg-sw lake"></span>Lakes`,
-      update: (y) => map.setYear(y) });
-
-    // 02 Eisfläche: 1973 vs Jahr
-    const ext = relief({});
-    const f73 = ext.field.at(1973);
-    const grey = new THREE.Color("#eceef1"), lost = new THREE.Color("#b9c2d6"), now = new THREE.Color("#2e48cf");
-    P.push({ r: ext, key: "extent", num: "02", title: "Ice extent",
-      text: () => `Blue: ice in ${App.state.year}. Grey-blue: ice that was there in 1973 and is gone.`,
-      legend: () => `<span class="lg-sw" style="background:#2e48cf"></span>Ice ${App.state.year} <span class="lg-sw" style="background:#b9c2d6"></span>Lost since 1973`,
-      update: (y) => {
-        const f = ext.field.at(y);
-        paint(ext, (k, c) => {
-          const shade = 0.93 + (ext.Y(k) / 0.62) * 0.05;
-          c.copy(grey).multiplyScalar(shade);
-          if (ext.MK[k] === 2) c.set("#dfe6ee");
-          const a = Math.min(1, f73[k] * 1.6), b = Math.min(1, f[k] * 1.6);
-          if (a > 0.02) c.lerp(lost, Math.min(1, a * 1.3));
-          if (b > 0.02) c.lerp(now, Math.min(1, b * 1.1));
-          fadeOut(ext, k, c);
-        });
-      } });
-
-    // 03 Höhe
-    const el = relief({});
-    const ramp = [[300, "#f3f4f6"], [1000, "#e1e3e7"], [1800, "#c4c8cf"], [2600, "#9ca2ac"], [3400, "#6d7480"], [4600, "#3a404a"]].map(([e, h]) => [e, new THREE.Color(h)]);
-    paint(el, (k, c) => {
-      const e = el.EL[k];
-      let i = 0; while (i < ramp.length - 2 && e > ramp[i + 1][0]) i++;
-      const t = Math.max(0, Math.min(1, (e - ramp[i][0]) / (ramp[i + 1][0] - ramp[i][0])));
-      c.copy(ramp[i][1]).lerp(ramp[i + 1][1], t);
-      if (el.MK[k] === 2) c.set("#dfe6ee");
-      fadeOut(el, k, c);
+    const canv = [], ctxs = [], imgs = [], texs = [];
+    BANDS.forEach((B, bi) => {
+      const r = relief({ border: true, nx: 220 });
+      // Gelände grau, die Flächen in dieser Höhe etwas dunkler
+      paint(r, (k, c) => {
+        const e = r.EL[k], inBand = e >= B.lo && e < B.hi;
+        c.set(inBand ? "#c2c6ce" : "#f1f2f4");
+        if (r.MK[k] === 2) c.set("#dfe6ee");
+        fadeOut(r, k, c);
+      });
+      // Eis als feine Textur über dem Relief
+      const cv = document.createElement("canvas"); cv.width = G.FN; cv.height = G.FY;
+      const ctx = cv.getContext("2d"), img = ctx.createImageData(G.FN, G.FY);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      r.terrainMat.map = tex; r.terrainMat.needsUpdate = true;
+      canv.push(cv); ctxs.push(ctx); imgs.push(img); texs.push(tex);
+      P.push({ r, key: "band" + bi, num: "0" + (bi + 1), title: B.title, band: bi,
+        text: () => P[bi].stat || "",
+        legend: () => `<span class="lg-sw" style="background:#2e48cf"></span>Ice ${App.state.year} <span class="lg-sw" style="background:#96aad7"></span>Gone since 1973 <span class="lg-sw" style="background:#c2c6ce"></span>Terrain at this height`,
+        update: () => {} });
     });
-    P.push({ r: el, key: "elev", num: "03", title: "Elevation",
-      text: () => "Glaciers live high up: almost all Swiss ice lies above 2500 m.",
-      legend: `<span class="lg-bar" style="background:linear-gradient(90deg,#f3f4f6,#c4c8cf,#6d7480,#3a404a)"></span><span class="lg-ends"><span>300 m</span><span>4600 m</span></span>`,
-      update: () => {} });
+    // alle Höhenstufen zusammen neu malen + Flächen zählen
+    const bandUpdate = (y) => {
+      const f = G.field.at(y), a = [0, 0, 0, 0], a73 = [0, 0, 0, 0];
+      // Flächen aus dem Bedeckungsanteil je Zelle (genauer als die Pixel)
+      const { a: ia, b: ib, t } = G.field.phase(y), ca = G.field.cov[ia], cb = G.field.cov[ib], c0 = G.field.cov[0];
+      for (let k = 0; k < f.length; k++) {
+        if (!G.field.any[k]) continue;
+        const c = Math.max(0, Math.min(1, cb[k] + (cb[k] - ca[k]) * (t - 1)));
+        a[G.band[k]] += c * G.cellKm2; a73[G.band[k]] += c0[k] * G.cellKm2;
+      }
+      imgs.forEach((img) => img.data.fill(255));
+      // Eis ist auf dieser Grösse winzig: jede Eiszelle als 3×3-Punkt malen, damit man es sieht
+      const W = G.FN, H = G.FY;
+      const dot = (d, k, rgb) => {
+        const x = k % W, yy = (k / W) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, y2 = yy + dy; if (xx < 0 || y2 < 0 || xx >= W || y2 >= H) continue;
+          const p = (y2 * W + xx) * 4; d[p] = rgb[0]; d[p + 1] = rgb[1]; d[p + 2] = rgb[2];
+        }
+      };
+      for (let pass = 0; pass < 2; pass++) for (let k = 0; k < f.length; k++) {
+        const now = f[k] >= 0.25, was = G.f73[k] >= 0.25;
+        if (pass === 0 && was && !now) dot(imgs[G.band[k]].data, k, LOST_RGB);
+        if (pass === 1 && now) dot(imgs[G.band[k]].data, k, ICE_RGB);
+      }
+      imgs.forEach((img, i) => { ctxs[i].putImageData(img, 0, 0); texs[i].needsUpdate = true; });
+      BANDS.forEach((B, i) => {
+        const pct = a73[i] > 0 ? Math.round(a[i] / a73[i] * 100) : 0;
+        P[i].stat = `${App.fmt(a[i], 0)} km² of ice in ${y}, ${pct}% of the 1973 ice at this height.`;
+      });
+    };
+    P[0].update = bandUpdate;
 
-    // 04 Eisvolumen (der Cube)
-    vol = buildVolume(map.W, map.DEP);
-    P.push({ r: { group: vol.group, W: map.W, DEP: map.DEP }, key: "volume", num: "04", title: "Ice volume", isVol: true,
+    // Eisvolumen (der Cube)
+    vol = buildVolume(P[0].r.W, P[0].r.DEP);
+    P.push({ r: { group: vol.group, W: P[0].r.W, DEP: P[0].r.DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
       text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. The lines above mark the ice surface of every earlier year.`; },
       legend: `<span class="lg-sw" style="background:#cfe3f7;border:1px solid #8fbfe8"></span>Ice left <span class="lg-sw line"></span>Ice surface in earlier years`,
       update: (y) => vol.setYear(y) });
@@ -140,7 +176,7 @@ window.StackView = (function () {
       p.r.group.add(p.ring);
     });
     // Abstand: Volumen unten, darüber gleichmässig die Karten-Ebenen
-    const top0 = HV + 1.45;
+    const top0 = HV + 1.25;
     plates.filter((p) => !p.isVol).forEach((p, i, arr) => { p.y = top0 + (arr.length - 1 - i) * GAP; p.r.group.position.y = p.y; });
     plates.find((p) => p.isVol).y = 0;
 
@@ -245,7 +281,7 @@ window.StackView = (function () {
       const p = pick(e);
       if (!p) return;
       if (plates[p.i].isVol) { Timeline.stop(); App.setYear(vol.yearAt(p.hit.point.y - plates[p.i].y)); }
-      else if (plates[p.i].key === "map") {
+      else {
         // nächster Gletscher zur Klickstelle
         const map = plates[p.i].r, x = p.hit.point.x, z = p.hit.point.z;
         let best = null, bd = 1e9;

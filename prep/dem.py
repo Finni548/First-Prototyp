@@ -10,7 +10,7 @@ if asc:
     hdr = {}; i = 0
     while raw[i].split()[0].lower() in ("ncols","nrows","xllcorner","yllcorner","xllcenter","yllcenter","cellsize","nodata_value"):
         k, v = raw[i].split()[:2]; hdr[k.lower()] = float(v); i += 1
-    A = np.loadtxt(io.StringIO("\n".join(raw[i:])), dtype=np.float32)
+    A = np.array(" ".join(raw[i:]).split(), dtype=np.float32).reshape(int(hdr["nrows"]), int(hdr["ncols"]))
     nc, nr, cs = int(hdr["ncols"]), int(hdr["nrows"]), hdr["cellsize"]
     x0 = hdr.get("xllcorner", hdr.get("xllcenter", 0) - cs/2); y0 = hdr.get("yllcorner", hdr.get("yllcenter", 0) - cs/2)
     nod = hdr.get("nodata_value", -9999)
@@ -39,7 +39,18 @@ inside = (fc >= 0) & (fc < nc-1) & (fr >= 0) & (fr < nr-1)
 H[~inside] = np.nan
 valid = ~np.isnan(H)
 print("target", NX, NY, "valid", valid.mean())
-H16 = np.where(valid, np.clip(np.round(H), 1, 65000), 0).astype("<u2")
+# Ausserhalb der Daten (Nachbarländer): mit dem nächsten Wert füllen und weich machen,
+# damit am Datenrand keine Klippe entsteht. Diese Flächen sind nur Kulisse.
+from scipy import ndimage
+idx = ndimage.distance_transform_edt(~valid, return_distances=False, return_indices=True)
+F = H[tuple(idx)]
+Fs = ndimage.gaussian_filter(F, 18)
+dist = ndimage.distance_transform_edt(~valid)
+w = np.clip(dist / 6, 0, 1)
+low = 600 + (Fs - 600) * 0.35                       # weit weg: flaches, tiefes Umland
+w2 = np.clip(dist / 40, 0, 1)
+H = np.where(valid, H, (F * (1 - w) + Fs * w) * (1 - w2) + low * w2)
+H16 = np.clip(np.round(H), 1, 65000).astype("<u2")
 b = base64.b64encode(H16.tobytes()).decode()
 js = ("/* Echtes Höhenmodell der Schweiz: swisstopo DHM25/200 (Open Data, Quelle: swisstopo).\n"
       "   Auf ein Grad-Raster umgerechnet (prep/dem.py). 0 = keine Daten (ausserhalb CH). */\n"
