@@ -666,5 +666,5 @@ window.Scene3D = (function () {
     return { set, refresh, place, clear: () => { layer.innerHTML = ""; items = []; } };
   }
 
-  return { makeIceField, createStage, buildRelief, buildIceCube, makeCore, glassBox, ringLine, groundShadow, createLabels, elevAt, C, KX, KY };
+  return { makeIceField, maskAt, createStage, buildRelief, buildIceCube, makeCore, glassBox, ringLine, groundShadow, createLabels, elevAt, C, KX, KY };
 })();

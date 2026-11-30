@@ -34,91 +34,179 @@ window.StackView = (function () {
   const outside = (r, k) => r.MK[k] !== 1;
   const fadeOut = (r, k, c) => { if (outside(r, k)) c.lerp(new THREE.Color("#e6e8eb"), r.MK[k] === 2 ? 0.2 : 0.75); };
 
-  // Höhenstufen (oben = hoch). Jede Ebene zeigt nur das Eis in ihrer Höhe.
-  const BANDS = [
-    { lo: 3500, hi: 9999, title: "Above 3500 m" },
-    { lo: 3000, hi: 3500, title: "3000 – 3500 m" },
-    { lo: 2500, hi: 3000, title: "2500 – 3000 m" },
-    { lo: 0,    hi: 2500, title: "Below 2500 m" }
-  ];
-  const ICE_RGB = [46, 72, 207], LOST_RGB = [150, 170, 215], BAND_RGB = [214, 217, 223];
+  // ===================================================================
+  // Jede Ebene hat eine eigene Aufgabe und ein eigenes Aussehen:
+  //   01 Map        – Relief, plastisch, Eis im Jahr          (Fläche)
+  //   02 Sun        – Sonne/Schatten aus dem Gelände, flach   (Raster-Analyse)
+  //   03 Meltwater  – Wege des Schmelzwassers, dunkle Platte  (Linien)
+  //   04 Vanished   – alle Gletscher von 1973 als Punkte      (Punkte)
+  //   05 Volume     – der Eisblock                            (Körper)
+  // ===================================================================
+  const T = window.SWISS_TERRAIN;
+  const lonOf = (i, n) => T.lon0 + (T.lon1 - T.lon0) * i / (n - 1);
+  const latOf = (j, n) => T.lat1 - (T.lat1 - T.lat0) * j / (n - 1);
 
-  // feines Raster für die ganze Schweiz: Höhe + echtes Eis (SGI) je Zelle
+  // feines Raster für die ganze Schweiz: Höhe, Maske, echtes Eis (SGI)
   function fineGrid() {
-    const T = window.SWISS_TERRAIN, FN = 1000;
+    const FN = 1000;
     const kmX = (T.lon1 - T.lon0) * 111.32 * Math.cos(46.8 * Math.PI / 180), kmY = (T.lat1 - T.lat0) * 110.57;
     const FY = Math.round(FN * kmY / kmX);
-    const E = new Float32Array(FN * FY);
-    for (let j = 0; j < FY; j++) for (let i = 0; i < FN; i++)
-      E[j * FN + i] = Scene3D.elevAt(T.lon0 + (T.lon1 - T.lon0) * i / (FN - 1), T.lat1 - (T.lat1 - T.lat0) * j / (FY - 1));
-    const band = new Uint8Array(FN * FY);
-    for (let k = 0; k < E.length; k++) band[k] = E[k] >= 3500 ? 0 : E[k] >= 3000 ? 1 : E[k] >= 2500 ? 2 : 3;
+    const E = new Float32Array(FN * FY), M = new Uint8Array(FN * FY);
+    for (let j = 0; j < FY; j++) for (let i = 0; i < FN; i++) {
+      const lo = lonOf(i, FN), la = latOf(j, FY);
+      E[j * FN + i] = Scene3D.elevAt(lo, la); M[j * FN + i] = Scene3D.maskAt(lo, la);
+    }
     const field = Scene3D.makeIceField(T.lon0, T.lon1, T.lat0, T.lat1, FN, FY);
-    const cellKm2 = (kmX / (FN - 1)) * (kmY / (FY - 1));
-    return { FN, FY, E, band, field, cellKm2, f73: field.at(1973) };
+    return { FN, FY, E, M, field, F: fillPits(E, FN, FY), cx: kmX * 1000 / (FN - 1), cy: kmY * 1000 / (FY - 1) };
+  }
+
+  // Senken im Gelände auffüllen (Priority-Flood), damit Wasser immer einen Weg nach unten findet
+  function fillPits(E, W, H) {
+    const F = Float32Array.from(E), done = new Uint8Array(W * H);
+    const hk = new Int32Array(W * H), hv = new Float32Array(W * H); let n = 0;
+    const push = (k, v) => { let i = n++; while (i > 0) { const p = (i - 1) >> 1; if (hv[p] <= v) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+    const pop = () => {
+      const top = hk[0], lk = hk[--n], lv = hv[n]; let i = 0;
+      while (true) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hv[c + 1] < hv[c]) c++; if (hv[c] >= lv) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; }
+      hk[i] = lk; hv[i] = lv; return top;
+    };
+    for (let i = 0; i < W; i++) for (const j of [0, H - 1]) { const k = j * W + i; done[k] = 1; push(k, F[k]); }
+    for (let j = 1; j < H - 1; j++) for (const i of [0, W - 1]) { const k = j * W + i; done[k] = 1; push(k, F[k]); }
+    while (n > 0) {
+      const k = pop(), x = k % W, y = (k / W) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const kk = yy * W + xx; if (done[kk]) continue;
+        done[kk] = 1; if (F[kk] <= F[k]) F[kk] = F[k] + 0.01; push(kk, F[kk]);
+      }
+    }
+    return F;
+  }
+
+  // flache Platte mit Bild (für Analyse-Ebenen)
+  function flatPlate(W, DEP, cv, thick = 0.06) {
+    const g = new THREE.Group();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(W, DEP), new THREE.MeshBasicMaterial({ map: tex }));
+    top.rotation.x = -Math.PI / 2; g.add(top);
+    const side = new THREE.Mesh(new THREE.BoxGeometry(W, thick, DEP), new THREE.MeshLambertMaterial({ color: 0xdfe1e5 }));
+    side.position.y = -thick / 2 - 0.002; g.add(side);
+    return { group: g, tex, W, DEP };
   }
 
   function buildPlates() {
-    const G = fineGrid();
+    const G = fineGrid(), N = G.FN * G.FY;
     const P = [];
-    const canv = [], ctxs = [], imgs = [], texs = [];
-    BANDS.forEach((B, bi) => {
-      const r = relief({ border: true, nx: 220 });
-      // Gelände grau, die Flächen in dieser Höhe etwas dunkler
-      paint(r, (k, c) => {
-        const e = r.EL[k], inBand = e >= B.lo && e < B.hi;
-        c.set(inBand ? "#c2c6ce" : "#f1f2f4");
-        if (r.MK[k] === 2) c.set("#dfe6ee");
-        fadeOut(r, k, c);
-      });
-      // Eis als feine Textur über dem Relief
-      const cv = document.createElement("canvas"); cv.width = G.FN; cv.height = G.FY;
-      const ctx = cv.getContext("2d"), img = ctx.createImageData(G.FN, G.FY);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      r.terrainMat.map = tex; r.terrainMat.needsUpdate = true;
-      canv.push(cv); ctxs.push(ctx); imgs.push(img); texs.push(tex);
-      P.push({ r, key: "band" + bi, num: "0" + (bi + 1), title: B.title, band: bi,
-        text: () => P[bi].stat || "",
-        legend: () => `<span class="lg-sw" style="background:#2e48cf"></span>Ice ${App.state.year} <span class="lg-sw" style="background:#96aad7"></span>Gone since 1973 <span class="lg-sw" style="background:#c2c6ce"></span>Terrain at this height`,
-        update: () => {} });
-    });
-    // alle Höhenstufen zusammen neu malen + Flächen zählen
-    const bandUpdate = (y) => {
-      const f = G.field.at(y), a = [0, 0, 0, 0], a73 = [0, 0, 0, 0];
-      // Flächen aus dem Bedeckungsanteil je Zelle (genauer als die Pixel)
-      const { a: ia, b: ib, t } = G.field.phase(y), ca = G.field.cov[ia], cb = G.field.cov[ib], c0 = G.field.cov[0];
-      for (let k = 0; k < f.length; k++) {
-        if (!G.field.any[k]) continue;
-        const c = Math.max(0, Math.min(1, cb[k] + (cb[k] - ca[k]) * (t - 1)));
-        a[G.band[k]] += c * G.cellKm2; a73[G.band[k]] += c0[k] * G.cellKm2;
-      }
-      imgs.forEach((img) => img.data.fill(255));
-      // Eis ist auf dieser Grösse winzig: jede Eiszelle als 3×3-Punkt malen, damit man es sieht
-      const W = G.FN, H = G.FY;
-      const dot = (d, k, rgb) => {
-        const x = k % W, yy = (k / W) | 0;
-        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-          const xx = x + dx, y2 = yy + dy; if (xx < 0 || y2 < 0 || xx >= W || y2 >= H) continue;
-          const p = (y2 * W + xx) * 4; d[p] = rgb[0]; d[p + 1] = rgb[1]; d[p + 2] = rgb[2];
-        }
-      };
-      for (let pass = 0; pass < 2; pass++) for (let k = 0; k < f.length; k++) {
-        const now = f[k] >= 0.25, was = G.f73[k] >= 0.25;
-        if (pass === 0 && was && !now) dot(imgs[G.band[k]].data, k, LOST_RGB);
-        if (pass === 1 && now) dot(imgs[G.band[k]].data, k, ICE_RGB);
-      }
-      imgs.forEach((img, i) => { ctxs[i].putImageData(img, 0, 0); texs[i].needsUpdate = true; });
-      BANDS.forEach((B, i) => {
-        const pct = a73[i] > 0 ? Math.round(a[i] / a73[i] * 100) : 0;
-        P[i].stat = `${App.fmt(a[i], 0)} km² of ice in ${y}, ${pct}% of the 1973 ice at this height.`;
-      });
-    };
-    P[0].update = bandUpdate;
 
-    // Eisvolumen (der Cube)
-    vol = buildVolume(P[0].r.W, P[0].r.DEP);
-    P.push({ r: { group: vol.group, W: P[0].r.W, DEP: P[0].r.DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
-      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. The lines above mark the ice surface of every earlier year.`; },
+    // ---------- 01 Map ----------
+    const map = relief({ border: true, nx: 260, vscale: 0.45 });
+    P.push({ r: map, key: "map", num: "01", title: "Map",
+      text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Pick a glacier to open it.`,
+      legend: `<span class="lg-sw" style="background:#8fbfe8"></span>Glacier ice <span class="lg-sw lake"></span>Lakes`,
+      update: (y) => map.setYear(y) });
+    const W = map.W, DEP = map.DEP;
+
+    // ---------- 02 Sun & shade ----------
+    // Sonne aus Süden, 35° hoch: wie direkt trifft sie jeden Hang? (aus dem Höhenmodell gerechnet)
+    const sun = new Float32Array(N), north = new Uint8Array(N);
+    const sx = 0, sy = Math.sin(35 * Math.PI / 180), sz = -Math.cos(35 * Math.PI / 180);   // z: Norden = negativ
+    for (let j = 1; j < G.FY - 1; j++) for (let i = 1; i < G.FN - 1; i++) {
+      const k = j * G.FN + i;
+      const dx = (G.E[k + 1] - G.E[k - 1]) / (2 * G.cx), dz = (G.E[k + G.FN] - G.E[k - G.FN]) / (2 * G.cy);  // dz: nach Süden
+      const nx = -dx, ny = 1, nz = -dz, l = Math.hypot(nx, ny, nz);
+      // Sonne steht im Süden → Richtung zur Sonne zeigt nach +z (Süden)
+      sun[k] = Math.max(0, (nx * sx + ny * sy + nz * -sz) / l);
+      north[k] = dz > 0.02 ? 1 : 0;        // Hang steigt nach Süden an → schaut nach Norden
+    }
+    const cvS = document.createElement("canvas"); cvS.width = G.FN; cvS.height = G.FY;
+    const ctxS = cvS.getContext("2d"), imgS = ctxS.createImageData(G.FN, G.FY);
+    const sunPlate = flatPlate(W, DEP, cvS);
+    P.push({ r: sunPlate, key: "sun", num: "02", title: "Sun and shade",
+      text: () => P[1].stat || "", legend: `<span class="lg-bar" style="background:linear-gradient(90deg,#2a2f37,#8a8f98,#f4f5f6)"></span><span class="lg-ends"><span>Shade</span><span>Sun</span></span><span class="lg-sw" style="background:#2e48cf"></span>Ice`,
+      update: () => {} });
+
+    // ---------- 03 Meltwater ----------
+    const melt = relief({ nx: 220, vscale: 0.3 });
+    paint(melt, (k, c) => { c.set(melt.MK[k] === 1 ? "#3a404a" : melt.MK[k] === 2 ? "#4a5566" : "#5a5f68"); });
+    const meltLines = new THREE.LineSegments(new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    melt.group.add(meltLines);
+    P.push({ r: melt, key: "melt", num: "03", title: "Meltwater",
+      text: () => `The way meltwater runs downhill from the ice of ${App.state.year} into the rivers.`,
+      legend: `<span class="lg-sw" style="background:linear-gradient(#3a404a 40%,#fff 40%,#fff 60%,#3a404a 60%)"></span>Water path <span class="lg-sw" style="background:#5f86e0"></span>In the ice`,
+      update: () => {} });
+
+    // ---------- 04 Vanished glaciers ----------
+    const van = relief({ border: true, nx: 160, vscale: 0.001 });
+    paint(van, (k, c) => { c.set(van.MK[k] === 1 ? "#fbfbfc" : van.MK[k] === 2 ? "#e3e8ee" : "#eceef0"); });
+    const PTS = window.GLAMOS_POINTS, NP = PTS.length / 4;
+    const disc = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), ring = new THREE.RingGeometry(0.55, 1, 20).rotateX(-Math.PI / 2);
+    const nAlive = Array.from({ length: NP }, (_, i) => PTS[i * 4 + 3] === 0).filter(Boolean).length;
+    const alive = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: 0x2e48cf, transparent: true, opacity: 0.7 }), nAlive);
+    const gone = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ color: 0x2a2f37, transparent: true, opacity: 0.55 }), NP - nAlive);
+    const mtx = new THREE.Matrix4(); let ia = 0, ig = 0;
+    for (let i = 0; i < NP; i++) {
+      const lo = PTS[i * 4], la = PTS[i * 4 + 1], a = PTS[i * 4 + 2], st = PTS[i * 4 + 3];
+      const r = st ? 0.06 + Math.sqrt(a) * 0.03 : 0.03 + Math.sqrt(a) * 0.016;
+      mtx.makeScale(r, 1, r).setPosition(van.lonToX(lo), 0.012 + (st ? 0 : 0.002), van.latToZ(la));
+      if (st === 0) alive.setMatrixAt(ia++, mtx); else gone.setMatrixAt(ig++, mtx);
+    }
+    van.group.add(gone, alive);
+    P.push({ r: van, key: "vanished", num: "04", title: "Vanished glaciers",
+      text: () => `Every glacier of 1973, sized by area. ${D.vanished.count} were gone by 2016.`,
+      legend: `<span class="lg-sw" style="background:#2e48cf;border-radius:50%"></span>Still there <span class="lg-sw" style="border:1.5px solid #6d7480;border-radius:50%;background:none"></span>Gone by 2016`,
+      update: () => {} });
+
+    // ---------- Jahr: Sonne-Ebene und Schmelzwasser neu ----------
+    const SKIP = 4, MAXS = 900;
+    P[0].update = (y) => {
+      map.setYear(y);
+      const f = G.field.at(y);
+      // 02: Sonne/Schatten + Eis, Anteil Eis an Nordhängen
+      const d = imgS.data; let ice = 0, iceN = 0;
+      for (let k = 0; k < N; k++) {
+        const v = G.M[k] === 1 ? 42 + sun[k] * 212 : 236, p = k * 4;
+        let r = v, g = v + 2, b = v + 6;
+        if (G.M[k] === 2) { r = 214; g = 222; b = 232; }
+        if (f[k] >= 0.25) { r = 46; g = 72; b = 207; ice++; if (north[k]) iceN++; }
+        d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
+      }
+      ctxS.putImageData(imgS, 0, 0); sunPlate.tex.needsUpdate = true;
+      P[1].stat = `${Math.round(iceN / Math.max(1, ice) * 100)}% of the ice in ${y} lies on slopes facing north, in the shade.`;
+      // 03: Schmelzwasser-Wege (steilster Abstieg im Gelände)
+      const pos = [], col = [];
+      for (let j = 1; j < G.FY - 1; j += SKIP) for (let i = 1; i < G.FN - 1; i += SKIP) {
+        let k = j * G.FN + i;
+        if (f[k] < 0.25) continue;
+        let x = i, z = j;
+        for (let s = 0; s < MAXS; s++) {
+          let best = -1, be = G.F[k];
+          for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dz) continue;
+            const xx = x + dx, zz = z + dz; if (xx < 1 || zz < 1 || xx >= G.FN - 1 || zz >= G.FY - 1) continue;
+            const kk = zz * G.FN + xx, e = G.F[kk];
+            if (e < be) { be = e; best = kk; }
+          }
+          if (best < 0) break;
+          const bx = best % G.FN, bz = (best / G.FN) | 0;
+          const lo0 = lonOf(x, G.FN), la0 = latOf(z, G.FY), lo1 = lonOf(bx, G.FN), la1 = latOf(bz, G.FY);
+          pos.push(melt.lonToX(lo0), melt.heightAt(lo0, la0) + 0.02, melt.latToZ(la0), melt.lonToX(lo1), melt.heightAt(lo1, la1) + 0.02, melt.latToZ(la1));
+          const src = f[k] >= 0.25, c = src ? [0.37, 0.53, 0.88] : [0.8, 0.83, 0.88];
+          col.push(...c, ...c);
+          k = best; x = bx; z = bz;
+          if (G.M[k] !== 1 && G.M[k] !== 2) break;      // aus der Schweiz hinaus
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      meltLines.geometry.dispose(); meltLines.geometry = geo;
+    };
+
+    // ---------- 05 Ice volume (der Cube) ----------
+    vol = buildVolume(W, DEP);
+    P.push({ r: { group: vol.group, W, DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
+      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. Lines above: earlier ice surfaces.`; },
       legend: `<span class="lg-sw" style="background:#cfe3f7;border:1px solid #8fbfe8"></span>Ice left <span class="lg-sw line"></span>Ice surface in earlier years`,
       update: (y) => vol.setYear(y) });
     return P;
@@ -172,7 +260,7 @@ window.StackView = (function () {
       root.add(p.r.group);
       // Rahmen um jede Ebene (leuchtet beim Darüberfahren)
       const hw = p.r.W / 2 + 0.02, hd = p.r.DEP / 2 + 0.02;
-      p.ring = Scene3D.ringLine(hw, hd, p.isVol ? 0 : -0.16, C().ink, 0.0);
+      p.ring = Scene3D.ringLine(hw, hd, p.isVol ? 0 : (p.r.EL ? -0.16 : -0.06), C().ink, 0.0);
       p.r.group.add(p.ring);
     });
     // Abstand: Volumen unten, darüber gleichmässig die Karten-Ebenen
