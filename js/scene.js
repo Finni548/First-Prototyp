@@ -183,7 +183,7 @@ window.Scene3D = (function () {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(opt.fov || 30, 1, 0.05, 200);
+    const camera = new THREE.PerspectiveCamera(opt.fov || 30, 1, opt.near || 0.05, opt.far || 200);
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc7b6, 1.7));
     const sun = new THREE.DirectionalLight(0xfff8ee, 3.2); sun.position.set(-6, 9, -4); scene.add(sun);

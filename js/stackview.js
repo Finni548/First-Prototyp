@@ -87,10 +87,10 @@ window.StackView = (function () {
   function flatPlate(W, DEP, cv, thick = 0.06) {
     const g = new THREE.Group();
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(W, DEP), new THREE.MeshBasicMaterial({ map: tex }));
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(W, DEP), new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     top.rotation.x = -Math.PI / 2; g.add(top);
     const side = new THREE.Mesh(new THREE.BoxGeometry(W, thick, DEP), new THREE.MeshLambertMaterial({ color: 0xdfe1e5 }));
-    side.position.y = -thick / 2 - 0.002; g.add(side);
+    side.position.y = -thick / 2 - 0.025; g.add(side);
     return { group: g, tex, W, DEP };
   }
 
@@ -148,7 +148,7 @@ window.StackView = (function () {
     for (let i = 0; i < NP; i++) {
       const lo = PTS[i * 4], la = PTS[i * 4 + 1], a = PTS[i * 4 + 2], st = PTS[i * 4 + 3];
       const r = st ? 0.06 + Math.sqrt(a) * 0.03 : 0.03 + Math.sqrt(a) * 0.016;
-      mtx.makeScale(r, 1, r).setPosition(van.lonToX(lo), 0.012 + (st ? 0 : 0.002), van.latToZ(la));
+      mtx.makeScale(r, 1, r).setPosition(van.lonToX(lo), 0.03 + (st ? 0 : 0.01), van.latToZ(la));
       if (st === 0) alive.setMatrixAt(ia++, mtx); else gone.setMatrixAt(ig++, mtx);
     }
     van.group.add(gone, alive);
@@ -389,7 +389,7 @@ window.StackView = (function () {
   function init() {
     const box = App.$("stack-stage");
     labels = App.$("stack-labels");
-    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, minR: 10, maxR: 90 });
+    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, minR: 10, maxR: 90, near: 15, far: 90 });
     stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
     root = new THREE.Group(); stage.scene.add(root);
     // dreht sich langsam von allein; nicht zoom- oder ziehbar, nur anklickbar
