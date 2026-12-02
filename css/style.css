@@ -514,3 +514,9 @@ body { letter-spacing: .01em; }
 .stack.is-focus ~ .home-text, .state-overview .stack.is-focus + * { }
 .state-overview .home-text { transition: opacity .4s ease; }
 .page-home:has(.stack.is-focus) .home-text { opacity: 0; }
+/* Gletscher-Ebenen: Bilder rechts anklickbar */
+.ex-thumb { cursor: pointer; }
+.ex-thumb:hover canvas, .ex-thumb:focus-visible canvas { opacity: 1; outline: 1px solid var(--blue); outline-offset: 2px; }
+.ex-thumb:hover figcaption { color: var(--blue); }
+.ex-thumb:focus-visible { outline: none; }
+.ex-label { cursor: pointer; }

@@ -120,7 +120,13 @@ window.GlacierView = (function () {
       const L = lineLayer(ref, y, active);
       L.grp.position.y = n * GAP;
       built.group.add(L.grp);
-      return { key: "y" + y, year: y, y: n * GAP, active };
+      // leichtes Leuchten beim Darüberfahren (Beschriftung oder Bild rechts)
+      const glow = new THREE.Group();
+      const tint = new THREE.Mesh(new THREE.PlaneGeometry(ref.W, ref.DEP), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+      tint.rotation.x = -Math.PI / 2; tint.position.y = 0.01;
+      glow.add(tint, Scene3D.ringLine(ref.W / 2 + 0.05, ref.DEP / 2 + 0.05, -0.02, BLUE, 0.9), brackets(ref.W / 2, ref.DEP / 2, -0.02, true));
+      glow.visible = false; L.grp.add(glow);
+      return { key: "y" + y, year: y, y: n * GAP, active, glow };
     });
     // leere Deckplatte oben (wie in der Referenz)
     const topY = ys.length * GAP;
@@ -155,6 +161,7 @@ window.GlacierView = (function () {
     const a = "y" + App.state.year;
     document.querySelectorAll("#ex-labels .ex-label").forEach((el) => el.classList.toggle("on", el.dataset.key === a || el.dataset.key === hover));
     document.querySelectorAll("#ex-side .ex-thumb").forEach((el) => el.classList.toggle("on", el.dataset.key === a || el.dataset.key === hover));
+    if (built) built.layers.forEach((L) => { if (L.glow) L.glow.visible = L.key === hover && !L.active; });
   }
 
   function place() {
@@ -187,6 +194,12 @@ window.GlacierView = (function () {
       const f = document.createElement("figure"); f.className = "ex-thumb"; f.dataset.key = L.key;
       f.appendChild(heightmapCanvas(built.ref, L.year));
       const c = document.createElement("figcaption"); c.textContent = String(L.year); f.appendChild(c);
+      // Bild anklickbar: wählt das Jahr; beim Darüberfahren leuchtet die Ebene
+      f.tabIndex = 0; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Show " + L.year);
+      f.addEventListener("mouseenter", () => { hover = L.key; mark(); });
+      f.addEventListener("mouseleave", () => { hover = null; mark(); });
+      f.addEventListener("click", () => { Timeline.stop(); App.setYear(L.year); });
+      f.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); Timeline.stop(); App.setYear(L.year); } });
       side.appendChild(f);
     });
     const yr = App.state.year, a = D.area(g, yr), a0 = D.area(g, D.FIRST);
