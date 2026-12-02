@@ -552,3 +552,21 @@ body { letter-spacing: .01em; }
 /* leere Ebenen-Karte nie hinter der Zahlen-Karte zeigen */
 #layer-card { opacity: 0 !important; pointer-events: none !important; }
 body:has(.page-home.layer-card-on) #layer-card { opacity: 1 !important; pointer-events: auto !important; }
+/* Eiskern-Seite: links „Was ein Eiskern verrät“ statt Foto */
+.pr-lens { padding-top: calc(26vh + 16px); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+.pr-lens-k { margin: 0 0 8px; font-size: var(--fs-xs); color: var(--ink-2); }
+.pr-lens-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.pr-lens-list li { border-bottom: 1px solid var(--rule); }
+.pr-lens-list button { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0; padding: 9px 0 9px 12px; cursor: pointer; border-left: 2px solid transparent; }
+.pr-lens-list b { display: block; font-weight: 500; font-size: var(--fs-s); color: var(--ink); }
+.pr-lens-list span { display: block; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.45; margin-top: 2px; }
+.pr-lens-list button:hover b { color: var(--blue); }
+.pr-lens-list button[aria-selected="true"] { border-left-color: var(--blue); }
+.pr-lens-list button[aria-selected="true"] b { color: var(--blue); }
+.pr-lens .pr-src { border-top: 0; margin-top: 6px; }
+.pr-side { padding-top: 6px; }
+/* Eiskern im Stil der DMG-Illustration */
+.pr-top { fill: #eef6fe; stroke: #ffffff; stroke-width: 2; }
+.pr-body { stroke: rgba(46,72,207,.35); }
+.pr-bottom { fill: #9fc2ea; }
+.pr-dim { stroke: var(--ink); stroke-width: 1; }

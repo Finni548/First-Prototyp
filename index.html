@@ -92,23 +92,23 @@
 
       <!-- Kernbohrung -->
       <section class="probe" id="probe" hidden aria-label="Ice core">
-        <figure class="figure pr-photo">
-          <div class="figure-img"><img id="pr-photo" alt="Glacier area with drill site"><span class="pr-marker" aria-hidden="true"><i></i></span></div>
-          <figcaption>Drill site <b id="pr-site">–</b></figcaption>
-        </figure>
+        <!-- Was ein Eiskern verrät (nach DMG, „Eisbohrkern – Was verrät ein Eisbohrkern über einen Gletscher?“, 2023) -->
+        <div class="pr-lens" id="pr-lens">
+          <p class="pr-lens-k">What an ice core reveals</p>
+          <ol class="pr-lens-list" role="tablist" aria-label="What the core shows">
+            <li><button role="tab" data-lens="layers" aria-selected="true"><b>Annual layers</b><span>Light and dark bands, like tree rings: dark in summer, light in winter. A thick band means a snowy year.</span></button></li>
+            <li><button role="tab" data-lens="isotopes" aria-selected="false"><b>Oxygen isotopes</b><span>The ratio of ¹⁸O to ¹⁶O in the ice shows how warm it was when the snow fell.</span></button></li>
+            <li><button role="tab" data-lens="bubbles" aria-selected="false"><b>Air bubbles</b><span>Tiny bubbles keep air from the time the ice formed, greenhouse gases included.</span></button></li>
+            <li><button role="tab" data-lens="events" aria-selected="false"><b>Event layers</b><span>Ash, soot, dust and fallout leave marked layers. They date the ice exactly and link cores from different sites.</span></button></li>
+          </ol>
+          <p class="pr-src">After the Deutsche Meteorologische Gesellschaft: <a href="https://www.dmg-ev.de/2023/03/22/eisbohrkern-was-verraet-ein-eisbohrkern-ueber-einen-gletscher/" target="_blank" rel="noopener">What an ice core reveals about a glacier</a> (2023).</p>
+        </div>
         <div class="pr-core" id="pr-core">
           <div class="pr-head"><span class="badge" id="pr-badge">Placeholder</span><p class="pr-after" id="pr-after"></p></div>
           <svg id="pr-svg"></svg>
           <p class="footnote" id="pr-note"></p>
         </div>
         <aside class="pr-side">
-          <figure class="figure pr-ice">
-            <div class="figure-img">
-              <img id="pr-icecore" alt="Real ice core with visible annual layers" hidden>
-              <div class="pr-ice-ph" id="pr-icecore-ph" hidden><span>The photo loads from the internet.<br>Offline: add <code>img/eiskern.jpg</code>.</span></div>
-            </div>
-            <figcaption>Ice core with annual layers (GISP2, 1837 m deep). Photo: National Ice Core Laboratory, USGS, public domain.</figcaption>
-          </figure>
           <button class="switch" id="pr-toggle" aria-pressed="false"><span class="sw"><i></i></span>Show measured data</button>
           <div class="pr-table-wrap" id="pr-table-wrap"><div id="pr-table"></div></div>
         </aside>
