@@ -15,7 +15,7 @@ window.StackView = (function () {
   const v3 = new THREE.Vector3();
   const C = () => Scene3D.C;
 
-  const CAM = { theta: 0.6, phi: 1.17, radius: 42, target: [0, 3.55, 0], shift: 0.0 };
+  const CAM = { theta: 0.6, phi: 1.17, radius: 46, target: [0, 3.55, 0], shift: 0.03 };
 
   // ---------------- Ebenen ----------------
   function relief(extra = {}) {
@@ -102,7 +102,7 @@ window.StackView = (function () {
     const map = relief({ border: true, nx: 260, vscale: 0.45 });
     P.push({ r: map, key: "map", num: "01", title: "Map",
       text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Click the layer to open the map, or a pin to open a glacier.`,
-      legend: `<span class="lg-sw" style="background:#2341b5"></span>Glacier ice <span class="lg-sw" style="background:#9fc2f0;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></span>Glacier with data <span class="lg-sw lake"></span>Lakes`,
+      legend: `<span class="lg-sw" style="background:#2e48cf"></span>Glacier ice <span class="lg-sw" style="background:#7f95e3;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></span>Glacier with data <span class="lg-sw lake"></span>Lakes`,
       update: (y) => map.setYear(y) });
     const W = map.W, DEP = map.DEP;
 
@@ -133,7 +133,7 @@ window.StackView = (function () {
     melt.group.add(meltLines);
     P.push({ r: melt, key: "melt", num: "03", title: "Meltwater",
       text: () => `The way meltwater runs downhill from the ice of ${App.state.year} into the rivers.`,
-      legend: `<span class="lg-sw" style="background:linear-gradient(#3a404a 40%,#fff 40%,#fff 60%,#3a404a 60%)"></span>Water path <span class="lg-sw" style="background:#5f86e0"></span>In the ice`,
+      legend: `<span class="lg-sw" style="background:linear-gradient(#3a404a 40%,#fff 40%,#fff 60%,#3a404a 60%)"></span>Water path <span class="lg-sw" style="background:#7f95e3"></span>In the ice`,
       update: () => {} });
 
     // ---------- 04 Vanished glaciers ----------
@@ -222,8 +222,8 @@ window.StackView = (function () {
     // ---------- 05 Ice volume (der Cube) ----------
     vol = buildVolume(W, DEP);
     P.push({ r: { group: vol.group, W, DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
-      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. The empty glass above shows what has melted. Click to open the cube.`; },
-      legend: `<span class="lg-sw" style="background:#9fc4ec;border:1px solid #2e48cf"></span>Ice left <span class="lg-sw" style="border:1px solid #a9adb3;background:none"></span>Melted since 1970`,
+      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. Empty glass = melted.`; },
+      legend: `<span class="lg-sw" style="background:#7f95e3;border:1px solid #2e48cf"></span>Ice left `,
       update: (y) => vol.setYear(y) });
     return P;
   }
@@ -237,7 +237,7 @@ window.StackView = (function () {
     base.position.y = -0.06; g.add(base);
     g.add(Scene3D.glassBox(W, HV + 0.1, DEP, 0, 0.35, 0.08));
     // gleiche Eisfarbe wie der Cube auf der Cube-Seite
-    const iceMat = new THREE.MeshStandardMaterial({ color: 0x86a8d6, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.9, emissive: 0x2d6fb8, emissiveIntensity: 0.1 });
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0x7f95e3, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.9, emissive: 0x2e48cf, emissiveIntensity: 0.1 });
     const ice = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 1, DEP - 0.02), iceMat);
     g.add(ice);
     const top = Scene3D.ringLine(hw, hd, 0, blue, 1); g.add(top);
@@ -372,26 +372,26 @@ window.StackView = (function () {
     const w = stage.container.clientWidth, h = stage.container.clientHeight;
     const svg = labels.querySelector(".sk-lines");
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const colX = w - 200;
+    const colX = 49, colR = 49 + 186;   // Ebenen-Beschriftung links
     let out = "", lastBottom = -1e9;
     plates.forEach((p) => {
-      // rechteste Ecke der Ebene auf dem Bildschirm
+      // linkeste Ecke der Ebene auf dem Bildschirm
       let best = null;
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
         v3.set(sx * p.r.W / 2, p.y + (p.isVol ? HV * 0.5 : 0), sz * p.r.DEP / 2).project(stage.camera);
         const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
-        if (!best || x > best.x) best = { x, y };
+        if (!best || x < best.x) best = { x, y };
       });
       const lh = p.el.offsetHeight || 80;
-      if (focus >= 0 && plates[focus] !== p) { p.el.style.visibility = "hidden"; return; }
+      if (focus >= 0) { p.el.style.visibility = "hidden"; return; }   // hineingezoomt: Titel steht oben, Infos rechts
       p.el.style.visibility = "";
       // hineingezoomt: Beschriftung über der Ecke der Ebene, sonst untereinander
-      let top = focus >= 0 ? Math.max(90, best.y - lh - 24) : Math.max(best.y - 14, lastBottom + 14);
+      let top = focus >= 0 ? Math.max(190, best.y - lh - 24) : Math.max(best.y - 14, lastBottom + 8, 176);
       p.el.style.transform = `translate(${colX}px, ${top}px)`;
       lastBottom = top + lh;
       const ly = top + 9;
-      const mx = Math.max(best.x + 10, colX - 30);
-      out += `<path d="M${best.x + 6},${best.y} L${mx},${best.y} L${colX - 2},${ly}" class="${p.el.classList.contains("on") ? "on" : ""}"/><circle cx="${best.x + 3}" cy="${best.y}" r="2.2"/>`;
+      const mx = Math.min(best.x - 10, colR + 30);
+      out += `<path d="M${best.x - 6},${best.y} L${mx},${best.y} L${colR + 4},${ly}" class="${p.el.classList.contains("on") ? "on" : ""}"/><circle cx="${best.x - 3}" cy="${best.y}" r="2.2"/>`;
     });
     svg.innerHTML = out;
   }
@@ -527,7 +527,7 @@ window.StackView = (function () {
     stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
     root = new THREE.Group(); stage.scene.add(root);
     // dreht sich langsam von allein; nicht zoom- oder ziehbar, nur anklickbar
-    stage.onFrame = (dt) => { if (built) { if (!paused && focus < 0) { stage.orbit.theta += (dt || 0.016) * 0.05; applySpread(); } placeLabels(); glLabels.place(); } };
+    stage.onFrame = (dt) => { if (built) { if (focus < 0) applySpread(); /* steht still, dreht sich nicht mehr */ placeLabels(); glLabels.place(); } };
     bindPointer();
     App.onChange((s, what) => {
       if (what === "route") onRoute(s);

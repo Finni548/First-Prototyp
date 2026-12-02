@@ -50,7 +50,7 @@ window.Probe = (function () {
     el("feGaussianBlur", { stdDeviation: 4, result: "b" }, glow);
     const fm = el("feMerge", {}, glow); el("feMergeNode", { in: "b" }, fm); el("feMergeNode", { in: "SourceGraphic" }, fm);
     const body = el("linearGradient", { id: "pr-body", x1: 0, x2: 1, y1: 0, y2: 0 }, defs);
-    [["0", "#a9cbee"], [".18", "#dcecfb"], [".45", "#f3f9ff"], [".75", "#cfe3f7"], ["1", "#96bde8"]].forEach(([o, c]) => el("stop", { offset: o, "stop-color": c }, body));
+    [["0", "#c8d3f4"], [".18", "#c8d3f4"], [".45", "#eef1fb"], [".75", "#c8d3f4"], ["1", "#7f95e3"]].forEach(([o, c]) => el("stop", { offset: o, "stop-color": c }, body));
     // Frost-Struktur und weiche Schichten wie in der DMG-Illustration
     const frost = el("filter", { id: "pr-frost", x: 0, y: 0, width: "100%", height: "100%" }, defs);
     el("feTurbulence", { type: "fractalNoise", baseFrequency: "0.9 0.35", numOctaves: 2, seed: 4 }, frost);
@@ -90,7 +90,7 @@ window.Probe = (function () {
     for (let n = 0, d = 0; d < m.length; n++) {
       const h = (y1 - y0) * (0.02 + hash(n + 40) * 0.055);
       const yy = Y(d);
-      el("rect", { x: cx - rw, y: yy, width: rw * 2, height: h * 0.55, fill: hash(n + 90) > 0.45 ? "#ffffff" : "#6f98cf", opacity: (0.12 + hash(n + 17) * 0.35).toFixed(2) }, softG);
+      el("rect", { x: cx - rw, y: yy, width: rw * 2, height: h * 0.55, fill: hash(n + 90) > 0.45 ? "#ffffff" : "#7f95e3", opacity: (0.12 + hash(n + 17) * 0.35).toFixed(2) }, softG);
       d += (h / (y1 - y0)) * m.length;
     }
     el("rect", { x: cx - rw, y: y0 - ry, width: rw * 2, height: y1 - y0 + 2 * ry, filter: "url(#pr-frost)", opacity: 0.8 }, inner);
@@ -103,12 +103,12 @@ window.Probe = (function () {
       for (let n = 0; n < yrs.length - 1; n++) {
         const [y, d] = yrs[n], dn = yrs[n + 1][1], t = Y(d), b = Y(dn), h = b - t;
         const s = 0.35 + hash(y) * 0.3, blur = Math.min(1, d / m.length * 1.6);
-        el("rect", { x: cx - rw, y: t + h * (1 - s), width: rw * 2, height: h * s, fill: "#6f8fc0", opacity: (0.32 - blur * 0.24).toFixed(2), filter: "url(#pr-soft)" }, inner);
+        el("rect", { x: cx - rw, y: t + h * (1 - s), width: rw * 2, height: h * s, fill: "#7f95e3", opacity: (0.32 - blur * 0.24).toFixed(2), filter: "url(#pr-soft)" }, inner);
       }
       // darunter: Schichten nicht mehr sichtbar, nur noch chemisch messbar
       if (lastD < m.length) el("rect", { x: cx - rw, y: Y(lastD), width: rw * 2, height: Y(m.length) - Y(lastD) + ry, fill: "url(#pr-fade)" }, inner);
       const fade = el("linearGradient", { id: "pr-fade", x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
-      el("stop", { offset: 0, "stop-color": "#9fb6d8", "stop-opacity": 0.35 }, fade); el("stop", { offset: 1, "stop-color": "#9fb6d8", "stop-opacity": 0.08 }, fade);
+      el("stop", { offset: 0, "stop-color": "#c8d3f4", "stop-opacity": 0.35 }, fade); el("stop", { offset: 1, "stop-color": "#c8d3f4", "stop-opacity": 0.08 }, fade);
     }
     if (lens === "bubbles") {
       const firn = Math.min(m.length * 0.25, 20);

@@ -15,9 +15,9 @@ window.Scene3D = (function () {
     high:   new THREE.Color("#e6e7e9"),
     out:    new THREE.Color("#dcdee4"),
     outHi:  new THREE.Color("#dcdee4"),
-    lake:   new THREE.Color("#c3d6e8"),
-    ice:    new THREE.Color("#2341b5"),
-    iceHi:  new THREE.Color("#3f5fd4"),
+    lake:   new THREE.Color("#c8d3f4"),
+    ice:    new THREE.Color("#2e48cf"),
+    iceHi:  new THREE.Color("#2e48cf"),
     side:   new THREE.Color("#dadbdd"),
     sideLo: new THREE.Color("#c3c5c9"),
     ink:    new THREE.Color("#2a2f37"),
@@ -206,7 +206,7 @@ window.Scene3D = (function () {
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc7b6, 1.7));
     const sun = new THREE.DirectionalLight(0xfff8ee, 3.2); sun.position.set(-6, 9, -4); scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xdbe9ff, 0.8); fill.position.set(6, 3, 8); scene.add(fill);
+    const fill = new THREE.DirectionalLight(0xeef1fb, 0.8); fill.position.set(6, 3, 8); scene.add(fill);
 
     const orbit = {
       target: new THREE.Vector3(...(opt.target || [0, 0.5, 0])),
@@ -319,7 +319,7 @@ window.Scene3D = (function () {
     const geo = new THREE.BoxGeometry(w, h, d); geo.translate(0, y0 + h / 2, 0);
     g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: C.ink, transparent: true, opacity: opacity * 0.85 })));
     g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: tint, side: THREE.BackSide, depthWrite: false })));
-    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xeef6ff, transparent: true, opacity: tint * 0.45, depthWrite: false })));
+    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xeef1fb, transparent: true, opacity: tint * 0.45, depthWrite: false })));
     return g;
   }
 
@@ -336,7 +336,7 @@ window.Scene3D = (function () {
   function makeCore(h = 0.32, r = 0.05) {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20, 1, false),
-      new THREE.MeshStandardMaterial({ color: 0xe9f4fd, roughness: 0.25, transparent: true, opacity: 0.92, emissive: 0x2d41d3, emissiveIntensity: 0.04 }));
+      new THREE.MeshStandardMaterial({ color: 0xeef1fb, roughness: 0.25, transparent: true, opacity: 0.92, emissive: 0x2e48cf, emissiveIntensity: 0.04 }));
     body.position.y = h / 2; g.add(body);
     for (let i = 1; i <= 3; i++) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.01, r * 0.08, 6, 24), new THREE.MeshBasicMaterial({ color: C.blue, transparent: true, opacity: 0.55 }));
@@ -545,9 +545,9 @@ window.Scene3D = (function () {
       tp.setY(k, ICE_H + REL * (rel[k] - mn) / (mx - mn) * Math.min(1, 0.55 + edge));
     }
     top.computeVertexNormals();
-    const iceMat = new THREE.MeshStandardMaterial({ color: 0xcfe7fa, roughness: 0.28, transparent: true, opacity: 0.88, flatShading: true, emissive: 0x2d6fb8, emissiveIntensity: 0.06 });
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xc8d3f4, roughness: 0.28, transparent: true, opacity: 0.88, flatShading: true, emissive: 0x2e48cf, emissiveIntensity: 0.06 });
     const body = new THREE.Group(); body.add(new THREE.Mesh(top, iceMat));
-    const sideMat = new THREE.MeshStandardMaterial({ color: 0xb9dcf6, roughness: 0.2, transparent: true, opacity: 0.8, side: THREE.DoubleSide, emissive: 0x2d6fb8, emissiveIntensity: 0.05 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0xc8d3f4, roughness: 0.2, transparent: true, opacity: 0.8, side: THREE.DoubleSide, emissive: 0x2e48cf, emissiveIntensity: 0.05 });
     const AX = [...Array(NXc).keys()], AY = [...Array(NYc).keys()];
     const runs = [AX.map((i) => i), AX.map((i) => (NYc - 1) * NXc + i), AY.map((j) => j * NXc), AY.map((j) => j * NXc + NXc - 1)];
     runs.forEach((run) => {
@@ -583,7 +583,7 @@ window.Scene3D = (function () {
     for (let j = NYc - 2; j >= 0; j--) loop.push(j * NXc);
     const rimGeo = new THREE.BufferGeometry().setFromPoints(loop.map((k) => new THREE.Vector3(tp.getX(k), tp.getY(k), tp.getZ(k))));
     const layersG = new THREE.Group(); group.add(layersG);
-    const COL = { line: new THREE.Color("#7fb8ec"), hot: C.hot, glow: new THREE.Color("#2e48cf"), face: new THREE.Color("#a9d1f5"), faceGlow: new THREE.Color("#4a63e0") };
+    const COL = { line: new THREE.Color("#7f95e3"), hot: C.hot, glow: new THREE.Color("#2e48cf"), face: new THREE.Color("#7f95e3"), faceGlow: new THREE.Color("#2e48cf") };
     const layers = {};
     D.years.forEach((yr) => {
       const f = frac(yr), hot = !!D.hotSummers[yr], major = yr % 5 === 0;

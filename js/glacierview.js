@@ -59,7 +59,7 @@ window.GlacierView = (function () {
     const hw = ref.W / 2, hd = ref.DEP / 2;
     const pg = new THREE.PlaneGeometry(ref.W, ref.DEP, ref.nx - 1, ref.ny - 1);
     pg.rotateX(-Math.PI / 2);
-    const paper = new THREE.Color(active ? "#eef2fb" : "#f5f6f7"), iceC = new THREE.Color(active ? "#7f9fea" : "#a9bde6"), tc = new THREE.Color();
+    const paper = new THREE.Color(active ? "#eef1fb" : "#f5f6f7"), iceC = new THREE.Color(active ? "#7f95e3" : "#c8d3f4"), tc = new THREE.Color();
     const pc = new Float32Array(ref.nx * ref.ny * 3);
     for (let k = 0; k < ref.nx * ref.ny; k++) {
       tc.copy(paper).lerp(iceC, Math.min(1, (ice.get(k) || 0) * 2.2));
@@ -70,7 +70,7 @@ window.GlacierView = (function () {
     plate.position.y = -0.03;
     grp.add(plate);
     // dünne Kante der Platte
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(ref.W, 0.06, ref.DEP), new THREE.MeshBasicMaterial({ color: active ? 0xc9d4ef : 0xd9dbdf }));
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(ref.W, 0.06, ref.DEP), new THREE.MeshBasicMaterial({ color: active ? 0xc8d3f4 : 0xd9dbdf }));
     edge.position.y = -0.1; grp.add(edge);
     grp.add(Scene3D.ringLine(hw, hd, -0.02, active ? BLUE : INK, active ? 0.9 : 0.3));
     grp.add(brackets(hw, hd, -0.02, active));

@@ -131,7 +131,7 @@ window.MapView = (function () {
     if (outlines) { dio.group.remove(outlines); outlines.traverse((o) => o.geometry && o.geometry.dispose()); outlines = null; }
     if (App.state.mode !== "map") return;
     outlines = new THREE.Group();
-    dio.glaciers.forEach((o) => outlines.add(Scene3D.glacierOutline(dio, o.g, App.state.year, o.g === hoverG ? 0xffffff : 0x9fc2f0, o.g === hoverG ? 1 : 0.85)));
+    dio.glaciers.forEach((o) => outlines.add(Scene3D.glacierOutline(dio, o.g, App.state.year, o.g === hoverG ? 0xffffff : 0x7f95e3, o.g === hoverG ? 1 : 0.85)));
     dio.group.add(outlines);
   }
 
