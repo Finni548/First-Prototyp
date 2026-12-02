@@ -628,7 +628,7 @@ window.Scene3D = (function () {
     const peaks = [];
     if (SW) {
       // Schweiz-Block: die grössten Gletscher an ihrem echten Ort
-      D.glaciers.filter((g) => !g.goneYear).sort((a, b) => b.a1973 - a.a1973).slice(0, 6).forEach((g) => {
+      D.glaciers.forEach((g) => {   // alle Gletscher mit Daten, in der Reihenfolge von D.glaciers
         const i = Math.round((g.pinLon - T.lon0) / (T.lon1 - T.lon0) * (NXc - 1)), j = Math.round((T.lat1 - g.pinLat) / (T.lat1 - T.lat0) * (NYc - 1));
         const k = j * NXc + i; peaks.push(new THREE.Vector3(tp.getX(k), tp.getY(k), tp.getZ(k)));
       });

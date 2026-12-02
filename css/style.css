@@ -522,3 +522,21 @@ body { letter-spacing: .01em; }
 .ex-label { cursor: pointer; }
 /* Cube-Seite: der Cube ist jetzt selbst die Schweiz, die Karte dahinter braucht es nicht mehr */
 .state-cube .panel-map { opacity: 0 !important; pointer-events: none !important; }
+/* Navigation läuft über die Ebenen: hineingezoomt zeigt der Kopf Zurück-Pfeil + Pfad */
+.page-home.state-overview.layer-focus .crumbs { display: flex; }
+.page-home.state-overview.layer-focus .back-btn { display: grid; }
+.page-home.state-overview.layer-focus .view-head { pointer-events: auto; }
+.page-home.state-overview.layer-focus .view-head * { pointer-events: auto; }
+.page-home.state-overview.layer-focus .view-head { max-width: 860px; }
+.page-home.state-overview.layer-focus #view-title { font-size: var(--fs-xl, 38px); text-transform: none; letter-spacing: 0; font-weight: 400; }
+/* Zahlen-Karte der hineingezoomten Ebenen (gleicher Platz wie auf Map und Cube) */
+.page-home.layer-card-on ~ #layer-card, body:has(.page-home.layer-card-on) #layer-card { opacity: 1; transform: none; pointer-events: auto; }
+#layer-card .sub { line-height: 1.5; }
+/* Overview: „Overview“ oben wie der Pfad auf den Unterseiten */
+.state-overview .crumbs { display: flex; }
+.page-home.state-overview:not(.layer-focus) .back-btn { display: none; }
+/* Gletscher-Ebenen: Bilder klein links (wo sonst die Infos stehen), Stapel gross rechts */
+.ex-side { left: 0; right: auto; top: 0; bottom: auto; width: 78px; gap: 6px; }
+.ex-thumb canvas { aspect-ratio: 1.35; }
+.ex-thumb figcaption { margin-top: 2px; }
+.ex-note { text-align: left; width: 150px; margin-top: 8px; }

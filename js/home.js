@@ -29,10 +29,10 @@ window.Home = (function () {
     const t = {
       overview: { title: null, lede: "", crumbs: [C("Overview")] },
       cube: { title: `Cube, all glaciers in ${s.year}`,
-        lede: "Each layer is one year. Hover a layer to highlight it, click to pin it. The cylinders open single glaciers.",
+        lede: "Each layer is one year. Hover a layer to highlight it, click to pin it. Point at a pin to see a glacier, click to open it.",
         crumbs: [C("Overview", "home"), C("Cube")] },
       glacier: g && { title: g.name,
-        lede: "The area taken apart year by year: each plate shows the terrain as lines and the ice as a blue area. The highlighted plate is the selected year.",
+        lede: "The area year by year: each plate shows the terrain with contour lines every 100 m and the ice in blue. Click a plate to open the area with its ice cores.",
         crumbs: [C("Overview", "home"), C("Cube", "cube"), C(g.name)] },
       map: { title: "Glacier map",
         lede: "Point at a pin to see the glacier, click to open its area. Drag to rotate the map, scroll to zoom.",
@@ -67,12 +67,16 @@ window.Home = (function () {
     page = App.$("page-home");
     rotator();
     App.$("back-btn").addEventListener("click", () => {
+      if (App.state.mode === "overview" && StackView.isFocused()) { StackView.unfocus(); return; }
       const to = BACK[App.state.mode] || "home";
       App.go(["cube", "map", "home"].includes(to) ? to : `${to}/${App.state.glacier}`);
     });
     App.$("crumbs").addEventListener("click", (e) => {
       const a = e.target.closest("a[data-route]");
-      if (a) { e.preventDefault(); App.go(a.dataset.route); }
+      if (!a) return;
+      e.preventDefault();
+      if (a.dataset.route === "home" && App.state.mode === "overview") StackView.unfocus();
+      else App.go(a.dataset.route);
     });
     App.onChange((s, what) => {
       if (what === "route") onRoute(s);

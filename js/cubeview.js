@@ -23,7 +23,7 @@ window.CubeView = (function () {
   const CAM = {
     overview: { theta: 0.6, phi: 1.12, radius: 17, target: [0, 1.9, 0], shift: 0 },
     cube:     { theta: 0.55, phi: 1.12, radius: 14.5, target: [0, 1.5, 0], shift: 0.03 },
-    glacier:  { theta: 0.78, phi: 1.12, radius: 57, target: [0, 1.3, 0], shift: 0.02 }
+    glacier:  { theta: 0.78, phi: 1.12, radius: 58, target: [0, 1.6, 0], shift: 0.13 }
   };
 
   // im Hintergrund / klein dreht sich der Würfel weiter
@@ -50,9 +50,10 @@ window.CubeView = (function () {
 
   // ---------------- grosser Würfel: Bohrkerne der grössten Gletscher ----------------
   function buildCores() {
-    const big = D.glaciers.filter((g) => !g.goneYear).sort((a, b) => b.a1973 - a.a1973).slice(0, ice.peaks.length);
-    big.forEach((g, i) => {
-      const mesh = Scene3D.makeCore(0.42, 0.055);
+    // alle Gletscher mit Daten (wie auf der Karte), am echten Ort
+    D.glaciers.slice(0, ice.peaks.length).forEach((g, i) => {
+      const mesh = Scene3D.makeCore(0.3, 0.04);
+      mesh.visible = false;   // Bohrkern-Symbole nur im Gebiet, auf dem Cube nur Pins
       mesh.userData.glacier = g.id;
       ice.group.add(mesh);
       cores.push({ mesh, g, peak: ice.peaks[i] });
@@ -80,15 +81,44 @@ window.CubeView = (function () {
     gId = g.id;
   }
 
+  // ---------------- Pins wie auf der Karte ----------------
+  let pinLayer, pins = [];
+  function buildPins() {
+    pinLayer = App.$("cube-pins");
+    const PIN = `<svg viewBox="0 0 16 22" width="16" height="22" aria-hidden="true"><path d="M8 21.5C8 21.5 1 13.2 1 8a7 7 0 0 1 14 0c0 5.2-7 13.5-7 13.5z"/><circle cx="8" cy="8" r="2.6"/></svg>`;
+    pinLayer.innerHTML = cores.map((c) => `<button class="pin" data-id="${c.g.id}" aria-label="${c.g.name}">${PIN}<span class="pin-tip"><b>${c.g.name}</b><span class="pin-val"></span></span></button>`).join("");
+    pins = cores.map((c) => {
+      const el = pinLayer.querySelector(`.pin[data-id="${c.g.id}"]`);
+      el.addEventListener("click", (e) => { e.stopPropagation(); App.openGlacier(c.g.id); });
+      return { c, el, val: el.querySelector(".pin-val"), p: new THREE.Vector3() };
+    });
+  }
+  function refreshPins() {
+    pins.forEach((q) => {
+      const a = D.area(q.c.g, App.state.year);
+      q.val.textContent = a > 0 ? `${App.fmt(a)} km² in ${App.state.year}` : `gone in ${q.c.g.goneYear}`;
+      q.el.classList.toggle("gone", !(a > 0));
+    });
+  }
+  function placePins() {
+    const w = stage.container.clientWidth, h = stage.container.clientHeight, placed = [];
+    pins.forEach((q) => {
+      q.p.copy(ice.surfaceAt(q.c.peak)).add(new THREE.Vector3(0, 0.02, 0));
+      ice.group.localToWorld(q.p).project(stage.camera);
+      let sx = (q.p.x * 0.5 + 0.5) * w;
+      const sy = (-q.p.y * 0.5 + 0.5) * h;
+      for (let t = 0; t < 4 && placed.some((a) => Math.abs(a[0] - sx) < 12 && Math.abs(a[1] - sy) < 12); t++) sx += 13;
+      placed.push([sx, sy]);
+      q.el.style.transform = `translate(${sx}px, ${sy}px)`;
+      q.el.style.zIndex = q.el.matches(":hover") ? 999 : Math.round(sy);
+    });
+  }
+
   // ---------------- Beschriftungen ----------------
   function topLabels() {
     const v = new THREE.Vector3();
     if (App.state.mode === "cube") {
-      labels.set(cores.map((c) => ({
-        id: c.g.id, name: c.g.name, rank: c.g.a1973,
-        pos: () => ice.group.localToWorld(ice.surfaceAt(c.peak).add(v.set(0, 0.42 * coreScale(c.g), 0))).clone(),
-        val: () => App.fmt(D.area(c.g, App.state.year)) + " km²"
-      })));
+      labels.clear();   // Namen erscheinen erst beim Darüberfahren über die Pins
     } else if (false) {   // (Gletscher-Ansicht hat eigene Beschriftung in glacierview.js)
       labels.set(gcores.map((c) => ({
         id: "core" + c.n, name: "Ice core " + c.n, rank: 10 - c.n,
@@ -164,7 +194,7 @@ window.CubeView = (function () {
     stage.camera.fov = mode === "glacier" ? 13 : 30; stage.applyShift();
     stage.orbit.maxR = mode === "glacier" ? 70 : 30;
     if (gcube) gcube.group.visible = showG;
-    cores.forEach((c) => (c.mesh.visible = mode === "cube"));
+    cores.forEach((c) => (c.mesh.visible = false));
     stage.active = mode !== "probe" && mode !== "overview";
     if (spinning()) spinTarget = 0.18;
     stage.interactive = mode === "cube" || mode === "glacier";
@@ -176,6 +206,7 @@ window.CubeView = (function () {
 
   function updateYear() {
     const yr = App.state.year;
+    refreshPins();
     ice.setYear(yr); ice.highlight(App.state.mode === "glacier" ? [] : lit());
     if (gcube) { gcube.setYear(yr); gcube.highlight(App.state.mode === "glacier" ? lit() : []); }
     topLabels();
@@ -219,6 +250,7 @@ window.CubeView = (function () {
     ice = Scene3D.buildIceCube({ swiss: true });   // Grundfläche = ganze Schweiz, oben ihr Relief
     stage.scene.add(ice.group);
     buildCores();
+    buildPins();
 
     yLayer = App.$("cube-years");
     ySvg = yLayer.querySelector("svg");
@@ -238,6 +270,8 @@ window.CubeView = (function () {
       }
       if (big()) { labels.place(); placeYears(); }
       if (App.state.mode === "glacier") GlacierView.place();
+      pinLayer.hidden = App.state.mode !== "cube";
+      if (App.state.mode === "cube") placePins();
     };
     const el = stage.renderer.domElement;
     el.addEventListener("pointermove", onMove);

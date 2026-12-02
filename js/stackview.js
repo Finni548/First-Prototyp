@@ -101,7 +101,7 @@ window.StackView = (function () {
     // ---------- 01 Map ----------
     const map = relief({ border: true, nx: 260, vscale: 0.45 });
     P.push({ r: map, key: "map", num: "01", title: "Map",
-      text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Point at a pin to see the glacier, click to open it.`,
+      text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Click the layer to open the map, or a pin to open a glacier.`,
       legend: `<span class="lg-sw" style="background:#2341b5"></span>Glacier ice <span class="lg-sw" style="background:#9fc2f0;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></span>Glacier with data <span class="lg-sw lake"></span>Lakes`,
       update: (y) => map.setYear(y) });
     const W = map.W, DEP = map.DEP;
@@ -152,7 +152,13 @@ window.StackView = (function () {
       if (st === 0) alive.setMatrixAt(ia++, mtx); else gone.setMatrixAt(ig++, mtx);
     }
     van.group.add(gone, alive);
-    P.push({ r: van, key: "vanished", num: "04", title: "Vanished glaciers",
+    let goneA = 0, smallGone = 0;
+    for (let i = 0; i < NP; i++) if (PTS[i * 4 + 3]) { goneA += PTS[i * 4 + 2]; if (PTS[i * 4 + 2] < 0.1) smallGone++; }
+    const vanCard = { kicker: "Vanished glaciers, 1973–2016", num: String(D.vanished.count), unit: "glaciers",
+      bar: (NP - nAlive) / NP,
+      sub: `Every dot is a glacier of the 1973 inventory, sized by its area. ${Math.round(smallGone / (NP - nAlive) * 100)}% of those that vanished were smaller than 0.1 km²: small glaciers go first.`,
+      rows: [["Glaciers in 1973", String(NP)], ["Gone by 2016", `${NP - nAlive} (${D.vanished.countAll - D.vanished.count} tiny)`], ["Their area in 1973", App.fmt(goneA, 0) + " km²"]] };
+    P.push({ r: van, key: "vanished", num: "04", title: "Vanished glaciers", card: vanCard,
       text: () => `Every glacier of 1973, sized by area. ${D.vanished.count} were gone by 2016.`,
       legend: `<span class="lg-sw" style="background:#2e48cf;border-radius:50%"></span>Still there <span class="lg-sw" style="border:1.5px solid #6d7480;border-radius:50%;background:none"></span>Gone by 2016`,
       update: () => {} });
@@ -173,11 +179,16 @@ window.StackView = (function () {
       }
       ctxS.putImageData(imgS, 0, 0); sunPlate.tex.needsUpdate = true;
       P[1].stat = `${Math.round(iceN / Math.max(1, ice) * 100)}% of the ice in ${y} lies on slopes facing north, in the shade.`;
+      P[1].card = { kicker: `Ice in the shade, ${y}`, num: Math.round(iceN / Math.max(1, ice) * 100), unit: "% on north slopes",
+        bar: iceN / Math.max(1, ice),
+        sub: "Glaciers last longest where the sun reaches them least. Light and shade are modelled from the swisstopo terrain, with the sun in the south.",
+        rows: [["Ice on north slopes", App.fmt(D.chArea(y) * iceN / Math.max(1, ice), 0) + " km²"], ["Ice on other slopes", App.fmt(D.chArea(y) * (1 - iceN / Math.max(1, ice)), 0) + " km²"]] };
       // 03: Schmelzwasser-Wege (steilster Abstieg im Gelände)
-      const pos = [], col = [];
+      const pos = [], col = []; let seeds = 0;
       for (let j = 1; j < G.FY - 1; j += SKIP) for (let i = 1; i < G.FN - 1; i += SKIP) {
         let k = j * G.FN + i;
         if (f[k] < 0.25) continue;
+        seeds++;
         let x = i, z = j;
         for (let s = 0; s < MAXS; s++) {
           let best = -1, be = G.F[k];
@@ -197,6 +208,11 @@ window.StackView = (function () {
           if (G.M[k] !== 1 && G.M[k] !== 2) break;      // aus der Schweiz hinaus
         }
       }
+      const aY = D.chArea(y), aT = D.chArea(1973);   // Gletscherfläche der Schweiz (GLAMOS)
+      P[2].card = { kicker: `Meltwater sources, ${y}`, num: App.fmt(aY, 0), unit: "km² of ice",
+        bar: aY / aT,
+        sub: "Each line follows the steepest way downhill from the ice into the valleys. Less ice means fewer sources, and less water for the rivers in late summer.",
+        rows: [["Ice area in 1973", App.fmt(aT, 0) + " km²"], ["Change since 1973", App.signed((aY / aT - 1) * 100, 0) + "%"], ["Water paths drawn", String(seeds)]] };
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
@@ -206,7 +222,7 @@ window.StackView = (function () {
     // ---------- 05 Ice volume (der Cube) ----------
     vol = buildVolume(W, DEP);
     P.push({ r: { group: vol.group, W, DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
-      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. The empty glass above shows what has melted.`; },
+      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. The empty glass above shows what has melted. Click to open the cube.`; },
       legend: `<span class="lg-sw" style="background:#cfe3f7;border:1px solid #8fbfe8"></span>Ice left <span class="lg-sw" style="border:1px solid #a9adb3;background:none"></span>Melted since 1970`,
       update: (y) => vol.setYear(y) });
     return P;
@@ -283,7 +299,7 @@ window.StackView = (function () {
         <div class="sk-body"><b class="sk-title">${p.title}</b><p class="sk-text"></p><div class="sk-legend"></div></div>
       </div>`).join("") + `<svg class="sk-lines"></svg>`;
     plates.forEach((p, i) => { p.el = labels.querySelector(`.sk-label[data-i="${i}"]`); p.el.addEventListener("mouseenter", () => setHover(i)); p.el.addEventListener("mouseleave", () => setHover(-1));
-      p.el.addEventListener("click", () => { if (focus !== i) focusPlate(i); }); });
+      p.el.addEventListener("click", () => openPlate(i)); });
 
     // Karten-Pins: einer für jeden Gletscher mit Daten. Name erst beim Darüberfahren, Klick öffnet ihn.
     const map = plates[0], layer = App.$("stack-glabels");
@@ -336,6 +352,7 @@ window.StackView = (function () {
 
   function update(y) {
     plates.forEach((p) => p.update(y));
+    if (focus >= 0) fillCard(focus);
     plates.forEach((p) => { p.el.querySelector(".sk-text").textContent = p.text(); p.el.querySelector(".sk-legend").innerHTML = typeof p.legend === "function" ? p.legend() : p.legend; });
     if (glLabels) glLabels.refresh();
   }
@@ -398,7 +415,7 @@ window.StackView = (function () {
       el.style.cursor = p ? "pointer" : "";
       if (p && plates[p.i].isVol) {
         const yr = vol.yearAt(p.hit.point.y - plates[p.i].y);
-        App.showTip(`<b>${yr}</b>, ${App.fmt(D.vol(yr))} km³ (${App.fmt(D.vol(yr) / D.V0 * 100, 0)}%)<br><span class="t-dim">Click to show this year</span>`, e);
+        App.showTip(`<b>${yr}</b>, ${App.fmt(D.vol(yr))} km³ (${App.fmt(D.vol(yr) / D.V0 * 100, 0)}%)<br><span class="t-dim">Click to open the cube</span>`, e);
       } else App.hideTip();
     });
     el.addEventListener("pointerleave", () => { setHover(-1); App.hideTip(); });
@@ -406,8 +423,8 @@ window.StackView = (function () {
       if (stage.moved > 6) return;
       const p = pick(e);
       if (!p) return;
-      // erster Klick auf eine Ebene: hineinzoomen
-      if (focus !== p.i) { focusPlate(p.i); return; }
+      openPlate(p.i);
+      if (focus !== p.i) return;
       if (plates[p.i].isVol) { Timeline.stop(); App.setYear(vol.yearAt(p.hit.point.y - plates[p.i].y)); }
       else if (plates[p.i].key === "map") {
         const map = plates[p.i].r, x = p.hit.point.x, z = p.hit.point.z;
@@ -441,6 +458,26 @@ window.StackView = (function () {
       });
     });
   }
+  // Navigation über die Ebenen: oberste = Karten-Weg, unterste = Cube-Weg, dazwischen hineinzoomen
+  function openPlate(i) {
+    const p = plates[i];
+    if (p.key === "map") { App.go("map"); return; }
+    if (p.isVol) { App.go("cube"); return; }
+    if (focus !== i) focusPlate(i);
+  }
+
+  function fillCard(i) {
+    const c = i >= 0 && plates[i].card;
+    App.$("page-home").classList.toggle("layer-card-on", !!c);
+    if (!c) return;
+    App.$("lc-kicker").textContent = c.kicker;
+    App.$("lc-num").textContent = c.num;
+    App.$("lc-unit").textContent = c.unit;
+    App.$("lc-bar").style.width = Math.max(0, Math.min(1, c.bar)) * 100 + "%";
+    App.$("lc-sub").textContent = c.sub;
+    App.$("lc-rows").innerHTML = c.rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  }
+
   function focusPlate(i) {
     focus = i;
     plates.forEach((p, j) => { p.r.group.visible = !(i >= 0 && j !== i); p.el.classList.toggle("dim", i >= 0 && j !== i); });
@@ -448,7 +485,18 @@ window.StackView = (function () {
     cornerLines.visible = i < 0;
     App.$("stack-glabels").classList.toggle("faded", i >= 0 && plates[i].key !== "map");
     App.$("stack").classList.toggle("is-focus", i >= 0);
-    backBtn.hidden = i < 0;
+    backBtn.hidden = true;
+    fillCard(i);
+    // Kopf wie auf den Unterseiten: Zurück-Pfeil + Pfad „Overview / Ebene“
+    App.$("page-home").classList.toggle("layer-focus", i >= 0);
+    if (i >= 0) {
+      App.$("crumbs").innerHTML = `<li><a href="#home" data-route="home">Overview</a></li><li aria-current="page">${plates[i].title}</li>`;
+      App.$("view-title").textContent = plates[i].title;
+      App.$("view-lede").textContent = plates[i].text();
+    } else if (App.state.mode === "overview") {
+      App.$("view-title").innerHTML = `Switzerland’s ice <span class="rotator" aria-live="polite"><span class="rot-word">is melting.</span></span>`;
+      App.$("view-lede").textContent = "";
+    }
     App.hideTip();
     if (i >= 0) {
       const p = plates[i], yy = p.y + (p.isVol ? HV * 0.45 : 0.1);
@@ -487,5 +535,5 @@ window.StackView = (function () {
     onRoute(App.state);
   }
 
-  return { init };
+  return { init, isFocused: () => focus >= 0, unfocus: () => { if (focus >= 0) focusPlate(-1); } };
 })();

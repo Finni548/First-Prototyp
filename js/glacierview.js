@@ -11,15 +11,29 @@
 window.GlacierView = (function () {
   const D = GLACIER_DATA;
   const YEARS = [1970, 1985, 2000, 2015];          // + gewähltes Jahr oben
-  const GAP = 2.0, ROWS = 34, ICE_T = 0.22;        // Abstand, Anzahl Linien, Eisdicke (Welt-Einheiten, überhöht)
+  const GAP = 2.3, ROWS = 84, ICE_T = 0.22;        // Abstand, Anzahl Linien, Eisdicke (Welt-Einheiten, überhöht)
   let stage = null, root, g = null, built = null, hover = null;
+  const pinned = new Set();   // zusätzlich hervorgehobene Jahre (das gewählte Jahr bleibt)
   const v3 = new THREE.Vector3();
   const INK = new THREE.Color("#2a2f37"), BLUE = new THREE.Color("#2e48cf"), ICE = new THREE.Color("#2e48cf");
 
   const boxFor = (g) => D.boxFor(g, 0.14, 0.095);
   const yearsShown = () => { const y = App.state.year; return YEARS.includes(y) || y < YEARS[YEARS.length - 1] ? [...YEARS.filter((x) => x !== y), y].sort((a, b) => a - b) : [...YEARS, y]; };
 
-  // ---------- eine Ebene: Profillinien des Geländes + Eis ----------
+  // ---------- eine Ebene: Relief wie im Gebiet der Karte (Höhenlinien alle 100 m, Eis dunkelblau) ----------
+  function reliefFor(year) {
+    const key = YEARS.includes(year) ? year : "sel";
+    let r = built.rel[key];
+    if (!r) {
+      r = Scene3D.buildRelief({ ...built.box, nx: 110, width: 5.4, vscale: 1.1, floor: built.minE - 80, base: -0.12, glass: false, shadow: false,
+        border: false, iceExag: 1.25, outsideFade: false, glacierMargin: 0, iceAlt: [1900, 2800], iceAltFloor: 0, contours: 100 });
+      built.rel[key] = r;
+    }
+    if (r.year !== year) { r.setYear(year); r.year = year; }
+    return r;
+  }
+
+  // ---------- (alt) eine Ebene: Profillinien des Geländes + Eis ----------
   function lineLayer(ref, year, active) {
     ref.setYear(year);
     const ice = ref.iceField();
@@ -38,7 +52,7 @@ window.GlacierView = (function () {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: active ? 1 : 0.6 }));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: active ? 0.9 : 0.5 }));
     const grp = new THREE.Group();
     grp.add(lines);
     // deckende Platte darunter: Eisfläche blau eingefärbt, verdeckt die Ebenen dahinter
@@ -97,14 +111,14 @@ window.GlacierView = (function () {
 
   function build(glacier) {
     if (built) { stage.scene.remove(built.group); }
-    g = glacier;
+    g = glacier; pinned.clear();
     const box = boxFor(g);
     let minE = 1e9;
     for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++)
       minE = Math.min(minE, Scene3D.elevAt(box.lon0 + (box.lon1 - box.lon0) * i / 10, box.lat0 + (box.lat1 - box.lat0) * j / 10));
     const ref = Scene3D.buildRelief({ ...box, nx: 120, width: 5.4, vscale: 0.8, floor: minE - 60, base: -0.04, glass: false, shadow: false,
       border: false, iceExag: 1.4, outsideFade: false, glacierMargin: 0, iceAlt: [1900, 2800], iceAltFloor: 0 });
-    built = { group: new THREE.Group(), ref, hw: ref.W / 2, hd: ref.DEP / 2, layers: [] };
+    built = { group: new THREE.Group(), ref, box, minE, rel: {}, hw: ref.W / 2, hd: ref.DEP / 2, layers: [] };
     stage.scene.add(built.group);
     layout();
   }
@@ -117,8 +131,13 @@ window.GlacierView = (function () {
     const ys = yearsShown();
     built.layers = ys.map((y, n) => {
       const active = y === yr;
-      const L = lineLayer(ref, y, active);
+      const R = reliefFor(y);
+      const L = { grp: new THREE.Group() };
+      L.grp.add(R.group);
+      L.grp.add(Scene3D.ringLine(ref.W / 2 + 0.02, ref.DEP / 2 + 0.02, -0.12, active ? BLUE : INK, active ? 0.9 : 0.3));
+      L.grp.add(brackets(ref.W / 2, ref.DEP / 2, -0.12, active));
       L.grp.position.y = n * GAP;
+      L.grp.userData.year = y;
       built.group.add(L.grp);
       // leichtes Leuchten beim Darüberfahren (Beschriftung oder Bild rechts)
       const glow = new THREE.Group();
@@ -126,7 +145,7 @@ window.GlacierView = (function () {
       tint.rotation.x = -Math.PI / 2; tint.position.y = 0.01;
       glow.add(tint, Scene3D.ringLine(ref.W / 2 + 0.05, ref.DEP / 2 + 0.05, -0.02, BLUE, 0.9), brackets(ref.W / 2, ref.DEP / 2, -0.02, true));
       glow.visible = false; L.grp.add(glow);
-      return { key: "y" + y, year: y, y: n * GAP, active, glow };
+      return { key: "y" + y, year: y, y: n * GAP, active, glow, grp: L.grp };
     });
     // leere Deckplatte oben (wie in der Referenz)
     const topY = ys.length * GAP;
@@ -153,15 +172,17 @@ window.GlacierView = (function () {
     wrap.querySelectorAll(".ex-label").forEach((el) => {
       el.addEventListener("mouseenter", () => { hover = el.dataset.key; mark(); });
       el.addEventListener("mouseleave", () => { hover = null; mark(); });
-      el.addEventListener("click", () => { Timeline.stop(); App.setYear(+el.dataset.key.slice(1)); });
+      el.addEventListener("click", () => togglePin(el.dataset.key));
     });
     mark();
   }
+  // Klick auf Bild oder Jahreszahl: Ebene zusätzlich hervorheben, das gewählte Jahr bleibt
+  function togglePin(key) { pinned.has(key) ? pinned.delete(key) : pinned.add(key); mark(); }
+  const isOn = (key) => key === "y" + App.state.year || key === hover || pinned.has(key);
   function mark() {
-    const a = "y" + App.state.year;
-    document.querySelectorAll("#ex-labels .ex-label").forEach((el) => el.classList.toggle("on", el.dataset.key === a || el.dataset.key === hover));
-    document.querySelectorAll("#ex-side .ex-thumb").forEach((el) => el.classList.toggle("on", el.dataset.key === a || el.dataset.key === hover));
-    if (built) built.layers.forEach((L) => { if (L.glow) L.glow.visible = L.key === hover && !L.active; });
+    document.querySelectorAll("#ex-labels .ex-label").forEach((el) => el.classList.toggle("on", isOn(el.dataset.key)));
+    document.querySelectorAll("#ex-side .ex-thumb").forEach((el) => el.classList.toggle("on", isOn(el.dataset.key)));
+    if (built) built.layers.forEach((L) => { if (L.glow) L.glow.visible = (L.key === hover || pinned.has(L.key)) && !L.active; });
   }
 
   function place() {
@@ -169,7 +190,7 @@ window.GlacierView = (function () {
     const w = stage.container.clientWidth, h = stage.container.clientHeight;
     const svg = App.$("ex-lines");
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const left = w * 0.05, a = "y" + App.state.year, paths = [];
+    const left = 110, paths = [];
     built.layers.forEach((L) => {
       let best = null;
       [[-built.hw, -built.hd], [built.hw, -built.hd], [built.hw, built.hd], [-built.hw, built.hd]].forEach(([x, z]) => {
@@ -179,9 +200,11 @@ window.GlacierView = (function () {
       });
       const el = document.querySelector(`#ex-labels .ex-label[data-key="${L.key}"]`);
       if (!el) return;
-      el.style.transform = `translate(${left.toFixed(1)}px, ${(best.y - 34).toFixed(1)}px)`;
-      const x0 = left + 85 - 40;
-      paths.push(`<path class="${L.key === a || L.key === hover ? "on" : ""}" d="M${x0},${best.y} H${best.x - 6} M${x0},${best.y - 4} V${best.y + 4}"/>`);
+      // Beschriftung direkt links vom Stapel (die Bilder stehen ganz links)
+      const lx = Math.max(left, best.x - 200);
+      el.style.transform = `translate(${lx.toFixed(1)}px, ${(best.y - 34).toFixed(1)}px)`;
+      const x0 = lx + 45;
+      paths.push(`<path class="${isOn(L.key) ? "on" : ""}" d="M${x0},${best.y} H${best.x - 6} M${x0},${best.y - 4} V${best.y + 4}"/>`);
     });
     svg.innerHTML = paths.join("");
   }
@@ -198,8 +221,8 @@ window.GlacierView = (function () {
       f.tabIndex = 0; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Show " + L.year);
       f.addEventListener("mouseenter", () => { hover = L.key; mark(); });
       f.addEventListener("mouseleave", () => { hover = null; mark(); });
-      f.addEventListener("click", () => { Timeline.stop(); App.setYear(L.year); });
-      f.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); Timeline.stop(); App.setYear(L.year); } });
+      f.addEventListener("click", () => togglePin(L.key));
+      f.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePin(L.key); } });
       side.appendChild(f);
     });
     const yr = App.state.year, a = D.area(g, yr), a0 = D.area(g, D.FIRST);
@@ -216,9 +239,41 @@ window.GlacierView = (function () {
   }
   function hide() { root.hidden = true; if (built) built.group.visible = false; }
 
+  // Maus: Ebene leuchtet beim Darüberfahren, Klick führt ins Gebiet mit den Bohrkernen
+  function bindPointer() {
+    const ray = new THREE.Raycaster(), m = new THREE.Vector2();
+    const pick = (e) => {
+      if (!built || root.hidden || !stage) return null;
+      const el = stage.renderer.domElement, r = el.getBoundingClientRect();
+      m.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(m, stage.camera);
+      // nur sichtbare Flächen zählen (Linien haben einen grossen Trefferbereich)
+      const hits = ray.intersectObjects(built.layers.map((L) => L.grp), true).filter((h) => h.object.isMesh && h.object.visible && h.object.parent.visible);
+      if (!hits.length) return null;
+      let o = hits[0].object; while (o && o.userData.year == null) o = o.parent;
+      return o ? built.layers.find((L) => L.grp === o) : null;
+    };
+    document.addEventListener("pointermove", (e) => {
+      if (!built || root.hidden || App.state.mode !== "glacier") return;
+      if (e.target !== stage.renderer.domElement) return;
+      const L = pick(e), key = L ? L.key : null;
+      stage.renderer.domElement.style.cursor = L ? "pointer" : "";
+      if (key !== hover) { hover = key; mark(); }
+      if (L) App.showTip(`<b>${L.year}</b><br><span class="t-dim">Click to open the area with its ice cores</span>`, e); else App.hideTip();
+    });
+    document.addEventListener("click", (e) => {
+      if (!built || root.hidden || App.state.mode !== "glacier" || e.target !== stage.renderer.domElement) return;
+      if (stage.moved > 6) return;
+      const L = pick(e);
+      if (!L) return;
+      App.hideTip(); Timeline.stop(); App.setYear(L.year); App.go("area/" + g.id);
+    });
+  }
+
   let pending = 0;
   function init() {
     root = App.$("gview");
+    bindPointer();
     App.onChange((s, what) => {
       if (what === "route" || !built || root.hidden) return;
       cancelAnimationFrame(pending); pending = requestAnimationFrame(layout);   // höchstens einmal pro Frame neu aufbauen
