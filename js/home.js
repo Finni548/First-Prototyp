@@ -33,7 +33,7 @@ window.Home = (function () {
         crumbs: [C("Overview", "home"), C("Cube")] },
       glacier: g && { title: g.name,
         lede: "The area year by year: each plate shows the terrain with contour lines every 100 m and the ice in blue. Click a plate to open the area with its ice cores.",
-        crumbs: [C("Overview", "home"), C("Cube", "cube"), C(g.name)] },
+        crumbs: s.via === "map" ? [C("Overview", "home"), C("Map", "map"), C(g.name)] : [C("Overview", "home"), C("Cube", "cube"), C(g.name)] },
       map: { title: "Glacier map",
         lede: "Point at a pin to see the glacier, click to open its area. Drag to rotate the map, scroll to zoom.",
         crumbs: [C("Overview", "home"), C("Map")] },
@@ -50,6 +50,10 @@ window.Home = (function () {
     else title.textContent = t.title;
     App.$("view-lede").textContent = t.lede;
     App.$("crumbs").innerHTML = t.crumbs.map((c) => c.route ? `<li><a href="#${c.route}" data-route="${c.route}">${c.label}</a></li>` : `<li aria-current="page">${c.label}</li>`).join("");
+    // Umschalter Gebiet / Jahres-Ebenen (auf beiden Wegen)
+    const vt = App.$("view-toggle");
+    vt.hidden = !(s.mode === "area" || s.mode === "glacier");
+    vt.querySelectorAll("button").forEach((b) => b.classList.toggle("on", (b.dataset.v === "area") === (s.mode === "area")));
     App.$("cube-tag").textContent = s.mode === "area" ? "Cube of this glacier" : "Cube";
   }
 
@@ -68,8 +72,15 @@ window.Home = (function () {
     rotator();
     App.$("back-btn").addEventListener("click", () => {
       if (App.state.mode === "overview" && StackView.isFocused()) { StackView.unfocus(); return; }
+      if (App.state.mode === "glacier" && App.state.via === "map") { App.go("map"); return; }
       const to = BACK[App.state.mode] || "home";
       App.go(["cube", "map", "home"].includes(to) ? to : `${to}/${App.state.glacier}`);
+    });
+    App.$("view-toggle").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]"), id = App.state.glacier;
+      if (!b || !id) return;
+      if (b.dataset.v === "area" && App.state.mode !== "area") App.go("area/" + id);
+      if (b.dataset.v === "layers" && App.state.mode !== "glacier") App.go(`glacier/${id}/map`);
     });
     App.$("crumbs").addEventListener("click", (e) => {
       const a = e.target.closest("a[data-route]");

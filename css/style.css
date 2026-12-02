@@ -542,3 +542,13 @@ body { letter-spacing: .01em; }
 .ex-note { text-align: left; width: 150px; margin-top: 8px; }
 /* Kleiner drehender Cube / kleine Karte in der Ecke: überall weg – Navigation läuft über die Ebenen und den Pfad */
 .state-map .panel-cube, .state-area .panel-cube, .state-glacier .panel-map, .state-cube .panel-map { opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
+/* Umschalter Gebiet / Jahres-Ebenen */
+.view-toggle { display: inline-flex; margin-top: 10px; border: 1px solid var(--ink); pointer-events: auto; position: relative; z-index: 8; }
+.view-toggle[hidden] { display: none; }
+.view-toggle button { font: inherit; font-size: var(--fs-xs); padding: 6px 12px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.view-toggle button + button { border-left: 1px solid var(--ink); }
+.view-toggle button.on { background: var(--ink); color: var(--paper); }
+.view-toggle button:not(.on):hover { color: var(--blue); }
+/* leere Ebenen-Karte nie hinter der Zahlen-Karte zeigen */
+#layer-card { opacity: 0 !important; pointer-events: none !important; }
+body:has(.page-home.layer-card-on) #layer-card { opacity: 1 !important; pointer-events: auto !important; }

@@ -35,11 +35,12 @@ window.App = (function () {
     state.mode = mode;
     state.glacier = ["glacier", "area", "probe"].includes(mode) ? id : null;
     state.core = mode === "probe" ? (core || "k1") : null;
+    state.via = mode === "glacier" && core === "map" ? "map" : null;   // Jahres-Ebenen über den Karten-Weg geöffnet
     document.body.classList.toggle("detail", mode !== "overview");
     document.body.classList.toggle("glacier-mode", mode === "glacier" || mode === "probe");
-    const navKey = ["map", "area", "probe"].includes(mode) ? "map" : mode === "overview" ? "home" : "cube";
+    const navKey = ["map", "area", "probe"].includes(mode) || state.via ? "map" : mode === "overview" ? "home" : "cube";
     document.querySelectorAll(".main-nav a").forEach((a) => a.classList.toggle("is-active", a.dataset.go === navKey));
-    const hash = mode === "overview" ? "home" : mode === "probe" ? `probe/${id}/${state.core}` : state.glacier ? `${mode}/${id}` : mode;
+    const hash = mode === "overview" ? "home" : mode === "probe" ? `probe/${id}/${state.core}` : state.via ? `glacier/${id}/map` : state.glacier ? `${mode}/${id}` : mode;
     history.replaceState(null, "", "#" + hash);
     emit("route");
   }
