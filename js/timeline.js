@@ -13,7 +13,7 @@ window.Timeline = (function () {
     list.innerHTML = "";
     for (let y = D.LAST; y >= D.FIRST; y--) {
       const b = document.createElement("button");
-      b.className = "tl-year" + (y === D.LAST ? " is-now" : "") + (y % 5 === 0 || y === D.LAST ? " major" : "");
+      b.className = "tl-year" + (y === D.LAST ? " is-now" : "") + (y % 5 === 0 || y === D.LAST ? " major" : "") + (y % 10 === 0 || y === D.LAST ? " dec" : "");
       b.textContent = y; b.dataset.year = y; b.tabIndex = -1;
       b.addEventListener("click", () => { stop(); App.setYear(y); });
       list.appendChild(b);
@@ -22,7 +22,8 @@ window.Timeline = (function () {
 
   function mark() {
     const y = App.state.year;
-    list.querySelectorAll(".tl-year").forEach((b) => b.classList.toggle("is-sel", +b.dataset.year === y));
+    const pins = App.state.mode === "cube" && window.CubeView ? CubeView.pinnedYears() : [];
+    list.querySelectorAll(".tl-year").forEach((b) => { b.classList.toggle("is-sel", +b.dataset.year === y); b.classList.toggle("is-pin", pins.includes(+b.dataset.year)); });
     big.textContent = y;
     big.classList.toggle("is-now", y === D.LAST);
     track.setAttribute("aria-valuenow", y);
@@ -59,10 +60,35 @@ window.Timeline = (function () {
   function init() {
     track = App.$("tl-track"); list = App.$("tl-list"); big = App.$("tl-big"); playBtn = App.$("play-btn");
     build();
-    let dragging = false;
-    list.addEventListener("pointerdown", (e) => { dragging = true; stop(); list.setPointerCapture(e.pointerId); App.setYear(yearAt(e.clientY)); });
+    let dragging = false, downY = 0;
+    list.addEventListener("pointerdown", (e) => { dragging = true; downY = e.clientY; stop(); list.setPointerCapture(e.pointerId); App.setYear(yearAt(e.clientY)); });
     list.addEventListener("pointermove", (e) => { if (dragging) App.setYear(yearAt(e.clientY)); });
-    list.addEventListener("pointerup", (e) => { dragging = false; list.releasePointerCapture(e.pointerId); });
+    list.addEventListener("pointerup", (e) => {
+      dragging = false; list.releasePointerCapture(e.pointerId);
+      // Cube: ein Klick (ohne Ziehen) wählt ein weiteres Jahr dazu bzw. wieder ab
+      if (App.state.mode === "cube" && Math.abs(e.clientY - downY) < 4) CubeView.togglePin(yearAt(e.clientY));
+    });
+    // im Ruhezustand nur Jahrzehnte; beim Scrollen / Ziehen kurz alle Jahre zeigen
+    const tl = track.closest(".timeline");
+    let showT = null;
+    const showAll = () => { tl.classList.add("show-all"); clearTimeout(showT); showT = setTimeout(() => tl.classList.remove("show-all"), 1400); };
+    track.addEventListener("wheel", showAll, { passive: true });
+    // Lupen-Effekt: Jahre nahe an der Maus werden grösser und rücken heraus (weich, per rAF)
+    let mY = null, raf = 0;
+    const items = () => list.querySelectorAll(".tl-year");
+    const lens = () => {
+      raf = 0;
+      items().forEach((b) => {
+        let f = 0;
+        if (mY != null) { const r = b.getBoundingClientRect(), d = (r.top + r.height / 2 - mY) / 26; f = Math.exp(-d * d); }
+        b.style.setProperty("--f", f.toFixed(3));
+      });
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(lens); };
+    tl.addEventListener("pointermove", (e) => { mY = e.clientY; ask(); });
+    tl.addEventListener("pointerleave", () => { mY = null; ask(); });
+    list.addEventListener("pointerdown", showAll);
+    list.addEventListener("pointermove", () => { if (dragging) showAll(); });
     track.addEventListener("wheel", (e) => { e.preventDefault(); stop(); App.setYear(App.state.year - Math.sign(e.deltaY)); }, { passive: false });
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT") return;

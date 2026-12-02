@@ -62,7 +62,7 @@ window.App = (function () {
     const g = ["glacier", "area", "probe"].includes(state.mode) ? glacierById(state.glacier) : null;
     if (g) {
       const a = D.area(g, y), a0 = D.area(g, D.FIRST), prev = y > D.FIRST ? D.area(g, y - 1) : a;
-      $("info-kicker").textContent = `${g.name}, area ${y}`;
+      $("info-kicker").textContent = `${g.name}, area`;
       $("hero-vol").textContent = a > 0 ? fmt(a) : "0";
       $("hero-unit").textContent = "km²";
       $("hero-bar").style.width = (a / a0 * 100) + "%";
@@ -71,7 +71,7 @@ window.App = (function () {
       $("loss-year").textContent = y === D.FIRST ? "First year" : signed(a - prev, 2) + " km²";
     } else {
       const v = D.vol(y), pct = v / D.V0 * 100, lost = v - D.V0;
-      $("info-kicker").textContent = `Swiss glacier ice, ${y}`;
+      $("info-kicker").textContent = "Swiss glacier ice";
       $("hero-vol").textContent = fmt(v);
       $("hero-unit").textContent = "km³";
       $("hero-bar").style.width = pct + "%";

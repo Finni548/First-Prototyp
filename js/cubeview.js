@@ -22,7 +22,7 @@ window.CubeView = (function () {
 
   const CAM = {
     overview: { theta: 0.6, phi: 1.12, radius: 17, target: [0, 1.9, 0], shift: 0 },
-    cube:     { theta: 0.55, phi: 1.12, radius: 14.5, target: [0, 1.5, 0], shift: 0.03 },
+    cube:     { theta: 0.55, phi: 1.12, radius: 13.2, target: [0, 1.3, 0], shift: -0.06 },
     glacier:  { theta: 0.78, phi: 1.12, radius: 58, target: [0, 1.6, 0], shift: 0.13 }
   };
 
@@ -134,13 +134,15 @@ window.CubeView = (function () {
   function yearLabels() {
     yLayer.querySelectorAll(".ylab").forEach((e) => e.remove());
     ySvg.innerHTML = ""; yItems = [];
-    if (!big()) return;
+    if (!big() || App.state.mode === "cube") return;   // auf der Cube-Seite: Jahre nur in der Timeline
     const yr = App.state.year;
-    const years = D.years.filter((y) => y <= yr && (y === D.FIRST || y === yr || y % 10 === 0 || D.hotSummers[y] || pinned.has(y)));
+    // nur wenige Jahre (alle 15 Jahre + festgehaltene); das gewählte Jahr steht schon gross in der Timeline
+    let years = D.years.filter((y) => y <= yr && ((y - D.FIRST) % 15 === 0 || pinned.has(y) || y === yr));
+    years = years.filter((y) => y === yr || pinned.has(y) || Math.abs(y - yr) >= 5);   // keine Jahre direkt nebeneinander
     yItems = years.map((y) => {
       const el = document.createElement("div");
       el.className = "ylab" + (D.hotSummers[y] ? " hot" : "");
-      el.innerHTML = `<b>${y}</b><span>${valueText(y)}</span>`;
+      el.innerHTML = `<b>${y}</b>`;   // Werte stehen in der Zahlen-Karte
       el.addEventListener("mouseenter", () => { hoverYear = y; relight(); });
       el.addEventListener("mouseleave", () => { hoverYear = null; relight(); });
       el.addEventListener("click", (e) => { e.stopPropagation(); togglePin(y); });
@@ -168,7 +170,7 @@ window.CubeView = (function () {
       maxX = Math.max(maxX, best.x);
       return { it, ...best };
     });
-    const LX = Math.min(maxX + 40, w - 160);
+    const LX = Math.min(maxX + 40, w - 60);
     pts.sort((a, b) => a.y - b.y);
     let last = -Infinity, svg = "";
     pts.forEach((p) => {
@@ -295,10 +297,10 @@ window.CubeView = (function () {
       if (what === "route") setMode(s.mode);
       else updateYear();
       App.$("pin-bar").hidden = !(big() && pinned.size);
-      App.$("pin-count").textContent = pinned.size === 1 ? "1 layer pinned" : pinned.size + " layers pinned";
+      App.$("pin-count").textContent = pinned.size === 1 ? "1 year" : pinned.size + " years";
     });
     updateYear();
   }
 
-  return { init };
+  return { init , togglePin, pinnedYears: () => [...pinned] };
 })();

@@ -372,7 +372,7 @@ window.StackView = (function () {
     const w = stage.container.clientWidth, h = stage.container.clientHeight;
     const svg = labels.querySelector(".sk-lines");
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const colX = 49, colR = 49 + 186;   // Ebenen-Beschriftung links
+    const colX = 49, colR = 49 + 160;   // Ebenen-Beschriftung links
     let out = "", lastBottom = -1e9;
     plates.forEach((p) => {
       // linkeste Ecke der Ebene auf dem Bildschirm

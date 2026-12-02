@@ -76,7 +76,6 @@
         </div>
         <span class="panel-tag" id="cube-tag">Cube</span>
         <span class="panel-open" aria-hidden="true">Open cube</span>
-        <div class="pin-bar" id="pin-bar" hidden><span id="pin-count">1 layer pinned</span><button id="pin-clear" type="button">Clear selection</button></div>
       </div>
 
       <!-- Text der Übersicht -->
@@ -147,6 +146,8 @@
     <button class="play" id="play-btn" aria-label="Play">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3v12H5zM12 4h3v12h-3z"/></svg>
     </button>
+    <!-- Cube: mehrere Jahre gewählt → hier wieder löschen -->
+    <div class="pin-bar" id="pin-bar" hidden><span id="pin-count">1 layer pinned</span><button id="pin-clear" type="button">Clear</button></div>
     <div class="tl-track" id="tl-track" role="slider" tabindex="0" aria-valuemin="1970" aria-valuemax="2026" aria-valuenow="2026" aria-label="Select year">
       <div class="tl-list" id="tl-list"></div>
     </div>

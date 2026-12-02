@@ -15,8 +15,8 @@ window.MapView = (function () {
 
   const CAM = {
     overview: { theta: -0.3, phi: 0.9, radius: 17.5, target: [0, 0.35, 0], shift: 0 },
-    map:      { theta: 0, phi: 0.84, radius: 16.5, target: [0, -0.1, 0.3], shift: 0.06 },
-    area:     { theta: 0.25, phi: 0.92, radius: 24, target: [0, 0.6, 0], shift: 0.06 },
+    map:      { theta: 0, phi: 0.84, radius: 17.5, target: [0, -0.1, 0.3], shift: -0.08 },
+    area:     { theta: 0.25, phi: 0.92, radius: 24, target: [0, 0.6, 0], shift: -0.08 },
     probe:    { theta: 0.35, phi: 0.88, radius: 23, target: [0, 0.5, 0], shift: 0 }
   };
 

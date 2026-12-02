@@ -28,8 +28,8 @@ window.Home = (function () {
     const C = (label, route) => ({ label, route });
     const t = {
       overview: { title: null, lede: "", crumbs: [C("Overview")] },
-      cube: { title: `Cube, all glaciers in ${s.year}`,
-        lede: "Each layer is one year. Hover a layer to highlight it, click to pin it. Point at a pin to see a glacier, click to open it.",
+      cube: { title: `Cube, all glaciers`,
+        lede: "Each layer is one year. Click years in the timeline to show several layers at once; click again to hide one. Point at a pin to open a glacier.",
         crumbs: [C("Overview", "home"), C("Cube")] },
       glacier: g && { title: g.name,
         lede: "The area year by year: each plate shows the terrain with contour lines every 100 m and the ice in blue. Click a plate to open the area with its ice cores.",
