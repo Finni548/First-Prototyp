@@ -223,7 +223,7 @@ window.StackView = (function () {
     vol = buildVolume(W, DEP);
     P.push({ r: { group: vol.group, W, DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
       text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. The empty glass above shows what has melted. Click to open the cube.`; },
-      legend: `<span class="lg-sw" style="background:#cfe3f7;border:1px solid #8fbfe8"></span>Ice left <span class="lg-sw" style="border:1px solid #a9adb3;background:none"></span>Melted since 1970`,
+      legend: `<span class="lg-sw" style="background:#9fc4ec;border:1px solid #2e48cf"></span>Ice left <span class="lg-sw" style="border:1px solid #a9adb3;background:none"></span>Melted since 1970`,
       update: (y) => vol.setYear(y) });
     return P;
   }
@@ -236,7 +236,8 @@ window.StackView = (function () {
     const base = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, DEP), new THREE.MeshLambertMaterial({ color: 0xe4e6ea }));
     base.position.y = -0.06; g.add(base);
     g.add(Scene3D.glassBox(W, HV + 0.1, DEP, 0, 0.35, 0.08));
-    const iceMat = new THREE.MeshStandardMaterial({ color: 0xcfe3f7, roughness: 0.35, transparent: true, opacity: 0.82, emissive: 0x2e48cf, emissiveIntensity: 0.05 });
+    // gleiche Eisfarbe wie der Cube auf der Cube-Seite
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0x86a8d6, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.9, emissive: 0x2d6fb8, emissiveIntensity: 0.1 });
     const ice = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 1, DEP - 0.02), iceMat);
     g.add(ice);
     const top = Scene3D.ringLine(hw, hd, 0, blue, 1); g.add(top);

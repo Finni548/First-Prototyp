@@ -540,3 +540,5 @@ body { letter-spacing: .01em; }
 .ex-thumb canvas { aspect-ratio: 1.35; }
 .ex-thumb figcaption { margin-top: 2px; }
 .ex-note { text-align: left; width: 150px; margin-top: 8px; }
+/* Kleiner drehender Cube / kleine Karte in der Ecke: überall weg – Navigation läuft über die Ebenen und den Pfad */
+.state-map .panel-cube, .state-area .panel-cube, .state-glacier .panel-map, .state-cube .panel-map { opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
