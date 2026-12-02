@@ -22,7 +22,7 @@ window.CubeView = (function () {
 
   const CAM = {
     overview: { theta: 0.6, phi: 1.12, radius: 17, target: [0, 1.9, 0], shift: 0 },
-    cube:     { theta: 0.55, phi: 1.2, radius: 10.2, target: [0, 1.38, 0], shift: 0.03 },
+    cube:     { theta: 0.55, phi: 1.12, radius: 14.5, target: [0, 1.5, 0], shift: 0.03 },
     glacier:  { theta: 0.78, phi: 1.12, radius: 57, target: [0, 1.3, 0], shift: 0.02 }
   };
 
@@ -44,7 +44,7 @@ window.CubeView = (function () {
   function relight() { cur().highlight(lit()); markYears(); }
 
   function addHitBox(obj) {
-    const hb = new THREE.Mesh(new THREE.BoxGeometry(obj.CUBE, obj.CUBE, obj.CUBE), new THREE.MeshBasicMaterial({ visible: false }));
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(obj.CW || obj.CUBE, obj.CUBE, obj.CD || obj.CUBE), new THREE.MeshBasicMaterial({ visible: false }));
     hb.position.y = obj.CUBE / 2; obj.group.add(hb); obj.hitBox = hb;
   }
 
@@ -216,7 +216,7 @@ window.CubeView = (function () {
 
   function init() {
     stage = Scene3D.createStage(App.$("cube-stage"), { fov: 30, ...CAM.overview });
-    ice = Scene3D.buildIceCube();
+    ice = Scene3D.buildIceCube({ swiss: true });   // Grundfläche = ganze Schweiz, oben ihr Relief
     stage.scene.add(ice.group);
     buildCores();
 

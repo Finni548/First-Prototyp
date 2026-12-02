@@ -11,7 +11,7 @@
 window.StackView = (function () {
   const D = GLACIER_DATA;
   const GAP = 1.62, HV = 1.3, NX = 190;
-  let cornerLines, stage, root, plates = [], labels, glLabels, pins = [], paused = false, focus = -1, backBtn, vol, hoverPlate = -1, built = false;
+  let cornerLines, cornerTop0 = 1, stage, root, plates = [], labels, glLabels, pins = [], paused = false, focus = -1, backBtn, vol, hoverPlate = -1, built = false;
   const v3 = new THREE.Vector3();
   const C = () => Scene3D.C;
 
@@ -274,7 +274,7 @@ window.StackView = (function () {
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => pts.push(new THREE.Vector3(sx * W / 2, 0, sz * DEP / 2), new THREE.Vector3(sx * W / 2, yTop, sz * DEP / 2)));
     const lg = new THREE.BufferGeometry().setFromPoints(pts);
     const lines = new THREE.LineSegments(lg, new THREE.LineDashedMaterial({ color: C().ink, transparent: true, opacity: 0.35, dashSize: 0.07, gapSize: 0.09 }));
-    lines.computeLineDistances(); root.add(lines); cornerLines = lines;
+    lines.computeLineDistances(); root.add(lines); cornerLines = lines; cornerTop0 = yTop;
 
     // Beschriftung rechts
     labels.innerHTML = plates.map((p, i) => `
@@ -282,7 +282,8 @@ window.StackView = (function () {
         <span class="sk-num">${p.num}</span>
         <div class="sk-body"><b class="sk-title">${p.title}</b><p class="sk-text"></p><div class="sk-legend"></div></div>
       </div>`).join("") + `<svg class="sk-lines"></svg>`;
-    plates.forEach((p, i) => { p.el = labels.querySelector(`.sk-label[data-i="${i}"]`); p.el.addEventListener("mouseenter", () => setHover(i)); p.el.addEventListener("mouseleave", () => setHover(-1)); });
+    plates.forEach((p, i) => { p.el = labels.querySelector(`.sk-label[data-i="${i}"]`); p.el.addEventListener("mouseenter", () => setHover(i)); p.el.addEventListener("mouseleave", () => setHover(-1));
+      p.el.addEventListener("click", () => { if (focus !== i) focusPlate(i); }); });
 
     // Karten-Pins: einer für jeden Gletscher mit Daten. Name erst beim Darüberfahren, Klick öffnet ihn.
     const map = plates[0], layer = App.$("stack-glabels");
@@ -319,6 +320,20 @@ window.StackView = (function () {
     update(App.state.year);
   }
 
+  // Hineinzoomen (Mausrad) zieht die Ebenen auseinander; ganz herausgezoomt = Grundzustand
+  let spreadNow = -1;
+  function applySpread() {
+    const R0 = CAM.radius, R1 = 26;
+    const s = Math.max(0, Math.min(1, (R0 - stage.orbit.radius) / (R0 - R1)));
+    if (Math.abs(s - spreadNow) < 1e-4) return;
+    spreadNow = s;
+    const k = 1 + 1.1 * s, top0 = HV + 1.25 * k, flat = plates.filter((p) => !p.isVol);
+    flat.forEach((p, i) => { p.y = top0 + (flat.length - 1 - i) * GAP * k; p.r.group.position.y = p.y; });
+    const yTop = plates[0].y + 0.3;
+    cornerLines.scale.y = yTop / cornerTop0;
+    if (!stage.goal) stage.orbit.target.y = CAM.target[1] + (yTop - cornerTop0) * 0.5;
+  }
+
   function update(y) {
     plates.forEach((p) => p.update(y));
     plates.forEach((p) => { p.el.querySelector(".sk-text").textContent = p.text(); p.el.querySelector(".sk-legend").innerHTML = typeof p.legend === "function" ? p.legend() : p.legend; });
@@ -350,7 +365,10 @@ window.StackView = (function () {
         if (!best || x > best.x) best = { x, y };
       });
       const lh = p.el.offsetHeight || 80;
-      let top = Math.max(best.y - 14, lastBottom + 14);
+      if (focus >= 0 && plates[focus] !== p) { p.el.style.visibility = "hidden"; return; }
+      p.el.style.visibility = "";
+      // hineingezoomt: Beschriftung über der Ecke der Ebene, sonst untereinander
+      let top = focus >= 0 ? Math.max(90, best.y - lh - 24) : Math.max(best.y - 14, lastBottom + 14);
       p.el.style.transform = `translate(${colX}px, ${top}px)`;
       lastBottom = top + lh;
       const ly = top + 9;
@@ -425,18 +443,19 @@ window.StackView = (function () {
   }
   function focusPlate(i) {
     focus = i;
-    plates.forEach((p, j) => { fadePlate(p, i >= 0 && j !== i); p.el.classList.toggle("dim", i >= 0 && j !== i); });
-    cornerLines.material.opacity = i >= 0 ? 0.08 : 0.35;
+    plates.forEach((p, j) => { p.r.group.visible = !(i >= 0 && j !== i); p.el.classList.toggle("dim", i >= 0 && j !== i); });
+    stage.interactive = i >= 0;            // nur auf einer einzelnen Ebene mit der Maus drehbar
+    cornerLines.visible = i < 0;
     App.$("stack-glabels").classList.toggle("faded", i >= 0 && plates[i].key !== "map");
     App.$("stack").classList.toggle("is-focus", i >= 0);
     backBtn.hidden = i < 0;
     App.hideTip();
     if (i >= 0) {
       const p = plates[i], yy = p.y + (p.isVol ? HV * 0.45 : 0.1);
-      stage.orbit.minR = 12; stage.orbit.maxR = 40;
-      stage.flyTo({ phi: 0.72, radius: 28, target: [0, yy, 0], shift: 0.04 });
+      stage.orbit.minR = 12; stage.orbit.maxR = 40; stage.orbit.minPhi = 0.05; stage.orbit.maxPhi = 1.45;
+      stage.flyTo({ theta: 0, phi: 0.58, radius: 27, target: [0, yy, 0], shift: 0 });   // Norden oben, mittig
     } else {
-      stage.orbit.minR = 26; stage.orbit.maxR = 60;
+      stage.orbit.minR = 26; stage.orbit.maxR = CAM.radius; stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
       stage.flyTo({ phi: CAM.phi, radius: CAM.radius, target: CAM.target, shift: CAM.shift });
     }
   }
@@ -455,11 +474,11 @@ window.StackView = (function () {
     backBtn = App.$("stack-back");
     backBtn.addEventListener("click", () => focusPlate(-1));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && focus >= 0 && App.state.mode === "overview") focusPlate(-1); });
-    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, zoomable: true, minR: 26, maxR: 60, near: 2, far: 120 });
+    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, zoomable: true, minR: 26, maxR: CAM.radius, near: 2, far: 120 });
     stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
     root = new THREE.Group(); stage.scene.add(root);
     // dreht sich langsam von allein; nicht zoom- oder ziehbar, nur anklickbar
-    stage.onFrame = (dt) => { if (built) { if (!paused && focus < 0) stage.orbit.theta += (dt || 0.016) * 0.05; placeLabels(); glLabels.place(); } };
+    stage.onFrame = (dt) => { if (built) { if (!paused && focus < 0) { stage.orbit.theta += (dt || 0.016) * 0.05; applySpread(); } placeLabels(); glLabels.place(); } };
     bindPointer();
     App.onChange((s, what) => {
       if (what === "route") onRoute(s);

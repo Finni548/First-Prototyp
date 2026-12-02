@@ -522,44 +522,65 @@ window.Scene3D = (function () {
     const group = new THREE.Group();
     // opt.lon/lat/span: welcher Relief-Ausschnitt die Eis-Oberfläche formt
     // opt.frac(year): Anteil des Eises von 1970 (Standard: alle Schweizer Gletscher)
-    const N = 56, S = opt.span ?? 70;
+    // opt.swiss: Grundfläche = die ganze Schweiz (Rechteck wie auf der Startseite), oben ihr Relief
+    const SW = !!opt.swiss;
+    const RAT = ((T.lat1 - T.lat0) * 110.57) / ((T.lon1 - T.lon0) * 111.32 * Math.cos(46.8 * Math.PI / 180));
+    const FW = SW ? 6.6 : ICE_FOOT, FD = SW ? FW * RAT : ICE_FOOT;
+    const NXc = SW ? 160 : 56, NYc = SW ? Math.round(160 * RAT) : 56, N = NXc;
+    const S = opt.span ?? 70, REL = SW ? 0.85 : ICE_RELIEF;
     const frac = opt.frac || ((y) => D.vol(y) / D.V0);
     const ci = ((opt.lon ?? 8.0) - T.lon0) / (T.lon1 - T.lon0) * (NX - 1), cj = (T.lat1 - (opt.lat ?? 46.25)) / (T.lat1 - T.lat0) * (NY - 1);
+    const lonAt = (i) => SW ? T.lon0 + i / (NXc - 1) * (T.lon1 - T.lon0) : T.lon0 + (ci - S / 2 + i / (NXc - 1) * S) / (NX - 1) * (T.lon1 - T.lon0);
+    const latAt = (j) => SW ? T.lat1 - j / (NYc - 1) * (T.lat1 - T.lat0) : T.lat1 - (cj - S / 2 + j / (NYc - 1) * S) / (NY - 1) * (T.lat1 - T.lat0);
     let mn = 1e9, mx = -1e9; const rel = [];
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const lon = T.lon0 + (ci - S / 2 + i / (N - 1) * S) / (NX - 1) * (T.lon1 - T.lon0);
-      const lat = T.lat1 - (cj - S / 2 + j / (N - 1) * S) / (NY - 1) * (T.lat1 - T.lat0);
-      const e = elevAt(lon, lat); rel.push(e); mn = Math.min(mn, e); mx = Math.max(mx, e);
+    for (let j = 0; j < NYc; j++) for (let i = 0; i < NXc; i++) {
+      const lon = lonAt(i), lat = latAt(j);
+      let e = elevAt(lon, lat);
+      rel.push(e); mn = Math.min(mn, e); mx = Math.max(mx, e);
     }
-    const top = new THREE.PlaneGeometry(ICE_FOOT, ICE_FOOT, N - 1, N - 1); top.rotateX(-Math.PI / 2);
+    const top = new THREE.PlaneGeometry(FW, FD, NXc - 1, NYc - 1); top.rotateX(-Math.PI / 2);
     const tp = top.attributes.position;
-    for (let k = 0; k < N * N; k++) {
-      const i = k % N, j = Math.floor(k / N), edge = Math.min(i, j, N - 1 - i, N - 1 - j) / 4;
-      tp.setY(k, ICE_H + ICE_RELIEF * (rel[k] - mn) / (mx - mn) * Math.min(1, 0.55 + edge));
+    for (let k = 0; k < NXc * NYc; k++) {
+      const i = k % NXc, j = Math.floor(k / NXc), edge = SW ? 99 : Math.min(i, j, NXc - 1 - i, NYc - 1 - j) / 4;
+      tp.setY(k, ICE_H + REL * (rel[k] - mn) / (mx - mn) * Math.min(1, 0.55 + edge));
     }
     top.computeVertexNormals();
     const iceMat = new THREE.MeshStandardMaterial({ color: 0xcfe7fa, roughness: 0.28, transparent: true, opacity: 0.88, flatShading: true, emissive: 0x2d6fb8, emissiveIntensity: 0.06 });
     const body = new THREE.Group(); body.add(new THREE.Mesh(top, iceMat));
     const sideMat = new THREE.MeshStandardMaterial({ color: 0xb9dcf6, roughness: 0.2, transparent: true, opacity: 0.8, side: THREE.DoubleSide, emissive: 0x2d6fb8, emissiveIntensity: 0.05 });
-    const runs = [[...Array(N).keys()].map((i) => i), [...Array(N).keys()].map((i) => (N - 1) * N + i),
-                  [...Array(N).keys()].map((j) => j * N), [...Array(N).keys()].map((j) => j * N + N - 1)];
+    const AX = [...Array(NXc).keys()], AY = [...Array(NYc).keys()];
+    const runs = [AX.map((i) => i), AX.map((i) => (NYc - 1) * NXc + i), AY.map((j) => j * NXc), AY.map((j) => j * NXc + NXc - 1)];
     runs.forEach((run) => {
       const v = [], idx = [];
       run.forEach((k, n) => { v.push(tp.getX(k), tp.getY(k), tp.getZ(k), tp.getX(k), 0, tp.getZ(k)); if (n) { const a = (n - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
       body.add(new THREE.Mesh(g, sideMat));
     });
+    // Landesgrenze oben auf dem Eis (wie auf der Karte), wächst und schrumpft mit
+    if (SW) {
+      const yAt = (lon, lat) => {
+        const i = Math.max(0, Math.min(NXc - 1, Math.round((lon - T.lon0) / (T.lon1 - T.lon0) * (NXc - 1))));
+        const j = Math.max(0, Math.min(NYc - 1, Math.round((T.lat1 - lat) / (T.lat1 - T.lat0) * (NYc - 1))));
+        return tp.getY(j * NXc + i);
+      };
+      const bm = new THREE.LineBasicMaterial({ color: 0x2e48cf, transparent: true, opacity: 0.55 });
+      T.border.forEach((ring) => {
+        const pts = ring.map((p) => new THREE.Vector3((p[0] - T.lon0) / (T.lon1 - T.lon0) * FW - FW / 2, yAt(p[0], p[1]) + 0.012, (T.lat1 - p[1]) / (T.lat1 - T.lat0) * FD - FD / 2));
+        body.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), bm));
+      });
+    }
     group.add(body);
-    group.add(glassBox(CUBE, CUBE, CUBE, 0, 0.32));
-    group.add(groundShadow(CUBE * 2.2, CUBE * 2.2, -0.005));
+    const GW = SW ? FW + 0.5 : CUBE, GD = SW ? FD + 0.5 : CUBE;
+    group.add(glassBox(GW, CUBE, GD, 0, 0.32));
+    group.add(groundShadow(GW * 1.8, GD * 2.2, -0.005));
 
     // ---- Jahres-Ebenen: für jedes Jahr die Eis-Oberfläche + ihr Zickzack-Rand ----
     // (teilen sich die Geometrie, nur in der Höhe skaliert → leicht)
     const loop = [];
-    for (let i = 0; i < N; i++) loop.push(i);
-    for (let j = 1; j < N; j++) loop.push(j * N + N - 1);
-    for (let i = N - 2; i >= 0; i--) loop.push((N - 1) * N + i);
-    for (let j = N - 2; j >= 0; j--) loop.push(j * N);
+    for (let i = 0; i < NXc; i++) loop.push(i);
+    for (let j = 1; j < NYc; j++) loop.push(j * NXc + NXc - 1);
+    for (let i = NXc - 2; i >= 0; i--) loop.push((NYc - 1) * NXc + i);
+    for (let j = NYc - 2; j >= 0; j--) loop.push(j * NXc);
     const rimGeo = new THREE.BufferGeometry().setFromPoints(loop.map((k) => new THREE.Vector3(tp.getX(k), tp.getY(k), tp.getZ(k))));
     const layersG = new THREE.Group(); group.add(layersG);
     const COL = { line: new THREE.Color("#7fb8ec"), hot: C.hot, glow: new THREE.Color("#2e48cf"), face: new THREE.Color("#a9d1f5"), faceGlow: new THREE.Color("#4a63e0") };
@@ -599,13 +620,19 @@ window.Scene3D = (function () {
       return bd < 0.12 ? best : null;
     }
     // Punkt auf dem Rand (rechts vorne) einer Jahres-Ebene – für Beschriftungen
-    const cornerK = (N - 1) * N + N - 1, corners = [0, N - 1, N * N - 1, (N - 1) * N];
+    const cornerK = NXc * NYc - 1, corners = [0, NXc - 1, NXc * NYc - 1, (NYc - 1) * NXc];
     const rimPoint = (yr) => new THREE.Vector3(tp.getX(cornerK), tp.getY(cornerK) * frac(yr), tp.getZ(cornerK));
     const rimCorners = (yr) => corners.map((k) => new THREE.Vector3(tp.getX(k), tp.getY(k) * frac(yr), tp.getZ(k)));
 
     // Gipfel für Gletscher-Markierungen (je Block der höchste Punkt)
     const peaks = [];
-    for (let bj = 0; bj < 2; bj++) for (let bi = 0; bi < 3; bi++) {
+    if (SW) {
+      // Schweiz-Block: die grössten Gletscher an ihrem echten Ort
+      D.glaciers.filter((g) => !g.goneYear).sort((a, b) => b.a1973 - a.a1973).slice(0, 6).forEach((g) => {
+        const i = Math.round((g.pinLon - T.lon0) / (T.lon1 - T.lon0) * (NXc - 1)), j = Math.round((T.lat1 - g.pinLat) / (T.lat1 - T.lat0) * (NYc - 1));
+        const k = j * NXc + i; peaks.push(new THREE.Vector3(tp.getX(k), tp.getY(k), tp.getZ(k)));
+      });
+    } else for (let bj = 0; bj < 2; bj++) for (let bi = 0; bi < 3; bi++) {
       let bk = 0, bh = -1;
       for (let j = 6 + bj * 22; j < 6 + (bj + 1) * 22; j++) for (let i = 6 + bi * 15; i < 6 + (bi + 1) * 15; i++) {
         const k = j * N + i; if (tp.getY(k) > bh) { bh = tp.getY(k); bk = k; }
@@ -614,7 +641,7 @@ window.Scene3D = (function () {
     }
     const surfaceAt = (p) => new THREE.Vector3(p.x, p.y * current, p.z);
 
-    return { group, setYear, tick, highlight, yearAtHeight, rimPoint, rimCorners, peaks, surfaceAt, frac, CUBE, levelY: iceLevelY };
+    return { group, setYear, tick, highlight, yearAtHeight, rimPoint, rimCorners, peaks, surfaceAt, frac, CUBE, CW: GW, CD: GD, levelY: iceLevelY };
   }
 
   // ===================================================================

@@ -509,7 +509,7 @@ body { letter-spacing: .01em; }
 .stack-back[hidden] { display: none; }
 .sk-label { transition: opacity .4s ease; }
 .sk-label.dim { opacity: .28; }
-.pin-layer.faded { opacity: .12; pointer-events: none; }
+.pin-layer.faded { opacity: 0; pointer-events: none; }
 .pin-layer.faded .pin svg path { pointer-events: none; }
 .stack.is-focus ~ .home-text, .state-overview .stack.is-focus + * { }
 .state-overview .home-text { transition: opacity .4s ease; }
@@ -520,3 +520,5 @@ body { letter-spacing: .01em; }
 .ex-thumb:hover figcaption { color: var(--blue); }
 .ex-thumb:focus-visible { outline: none; }
 .ex-label { cursor: pointer; }
+/* Cube-Seite: der Cube ist jetzt selbst die Schweiz, die Karte dahinter braucht es nicht mehr */
+.state-cube .panel-map { opacity: 0 !important; pointer-events: none !important; }
