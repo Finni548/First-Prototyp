@@ -578,3 +578,11 @@ body:has(.page-home.layer-card-on) #layer-card { opacity: 1 !important; pointer-
 .sk-text { margin: 2px 0 4px; }
 /* Infos einer Ebene rechts bei der Timeline, wie die Hauptinfos */
 #layer-card { left: auto; right: 0; }
+/* Ebenen-Infos links: gepunktete, waagrechte Linien */
+.sk-lines path { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 0.1 4; stroke-linecap: round; }
+.sk-lines path.on { stroke: var(--blue); stroke-dasharray: 0.1 4; }
+.sk-lines circle { r: 2.6; }
+.sk-label { background: none; }
+/* Ebenen-Linien: durchgehend, fein */
+.sk-lines path { stroke: var(--ink-2); stroke-width: .8; stroke-dasharray: none; }
+.sk-lines path.on { stroke: var(--blue); stroke-dasharray: none; }

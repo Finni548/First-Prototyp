@@ -101,7 +101,7 @@ window.StackView = (function () {
     // ---------- 01 Map ----------
     const map = relief({ border: true, nx: 260, vscale: 0.45 });
     P.push({ r: map, key: "map", num: "01", title: "Map",
-      text: () => `Relief of Switzerland with all glacier ice in ${App.state.year}. Click the layer to open the map, or a pin to open a glacier.`,
+      text: () => `All glacier ice in ${App.state.year}. Click to open the map.`,
       legend: `<span class="lg-sw" style="background:#2e48cf"></span>Glacier ice <span class="lg-sw" style="background:#7f95e3;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></span>Glacier with data <span class="lg-sw lake"></span>Lakes`,
       update: (y) => map.setYear(y) });
     const W = map.W, DEP = map.DEP;
@@ -132,7 +132,7 @@ window.StackView = (function () {
       new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     melt.group.add(meltLines);
     P.push({ r: melt, key: "melt", num: "03", title: "Meltwater",
-      text: () => `The way meltwater runs downhill from the ice of ${App.state.year} into the rivers.`,
+      text: () => `Where the water of the ice runs downhill.`,
       legend: `<span class="lg-sw" style="background:linear-gradient(#3a404a 40%,#fff 40%,#fff 60%,#3a404a 60%)"></span>Water path <span class="lg-sw" style="background:#7f95e3"></span>In the ice`,
       update: () => {} });
 
@@ -159,7 +159,7 @@ window.StackView = (function () {
       sub: `Every dot is a glacier of the 1973 inventory, sized by its area. ${Math.round(smallGone / (NP - nAlive) * 100)}% of those that vanished were smaller than 0.1 km²: small glaciers go first.`,
       rows: [["Glaciers in 1973", String(NP)], ["Gone by 2016", `${NP - nAlive} (${D.vanished.countAll - D.vanished.count} tiny)`], ["Their area in 1973", App.fmt(goneA, 0) + " km²"]] };
     P.push({ r: van, key: "vanished", num: "04", title: "Vanished glaciers", card: vanCard,
-      text: () => `Every glacier of 1973, sized by area. ${D.vanished.count} were gone by 2016.`,
+      text: () => `Glaciers of 1973; ${D.vanished.count} gone by 2016.`,
       legend: `<span class="lg-sw" style="background:#2e48cf;border-radius:50%"></span>Still there <span class="lg-sw" style="border:1.5px solid #6d7480;border-radius:50%;background:none"></span>Gone by 2016`,
       update: () => {} });
 
@@ -178,7 +178,7 @@ window.StackView = (function () {
         d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
       }
       ctxS.putImageData(imgS, 0, 0); sunPlate.tex.needsUpdate = true;
-      P[1].stat = `${Math.round(iceN / Math.max(1, ice) * 100)}% of the ice in ${y} lies on slopes facing north, in the shade.`;
+      P[1].stat = `${Math.round(iceN / Math.max(1, ice) * 100)}% of the ice lies in the shade.`;
       P[1].card = { kicker: `Ice in the shade, ${y}`, num: Math.round(iceN / Math.max(1, ice) * 100), unit: "% on north slopes",
         bar: iceN / Math.max(1, ice),
         sub: "Glaciers last longest where the sun reaches them least. Light and shade are modelled from the swisstopo terrain, with the sun in the south.",
@@ -222,7 +222,7 @@ window.StackView = (function () {
     // ---------- 05 Ice volume (der Cube) ----------
     vol = buildVolume(W, DEP);
     P.push({ r: { group: vol.group, W, DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
-      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970. Empty glass = melted.`; },
+      text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970.`; },
       legend: `<span class="lg-sw" style="background:#7f95e3;border:1px solid #2e48cf"></span>Ice left `,
       update: (y) => vol.setYear(y) });
     return P;
@@ -386,12 +386,13 @@ window.StackView = (function () {
       if (focus >= 0) { p.el.style.visibility = "hidden"; return; }   // hineingezoomt: Titel steht oben, Infos rechts
       p.el.style.visibility = "";
       // hineingezoomt: Beschriftung über der Ecke der Ebene, sonst untereinander
-      let top = focus >= 0 ? Math.max(190, best.y - lh - 24) : Math.max(best.y - 14, lastBottom + 8, 176);
+      let top = focus >= 0 ? Math.max(190, best.y - lh - 24) : Math.max(best.y - 9, lastBottom + 6, 176)   // Titel auf Höhe der Ecke;
       p.el.style.transform = `translate(${colX}px, ${top}px)`;
       lastBottom = top + lh;
       const ly = top + 9;
-      const mx = Math.min(best.x - 10, colR + 30);
-      out += `<path d="M${best.x - 6},${best.y} L${mx},${best.y} L${colR + 4},${ly}" class="${p.el.classList.contains("on") ? "on" : ""}"/><circle cx="${best.x - 3}" cy="${best.y}" r="2.2"/>`;
+      // gepunktete Linie: waagrecht von der Titelzeile zur Ecke der Ebene
+      const tx = colX + 30 + (p.el.querySelector(".sk-title").offsetWidth || 60) + 8;
+      out += `<path d="M${tx},${ly} L${best.x - 14},${ly} L${best.x - 4},${best.y}" class="${p.el.classList.contains("on") ? "on" : ""}"/><circle cx="${best.x - 3}" cy="${best.y}" r="2.2"/>`;
     });
     svg.innerHTML = out;
   }
