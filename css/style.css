@@ -617,8 +617,6 @@ body:has(.state-cube) .timeline .pin-bar[hidden] { display: flex; visibility: hi
 .tl-year.is-sel { color: var(--blue); font-weight: 600; transform: translateX(-6px) scale(1.18); }
 /* Ruhezustand: nur Jahrzehnte (+ 2026, gewähltes und festgehaltene Jahre); Maus darauf oder Scrollen: alle */
 .tl-year { transition: transform .15s ease, opacity .2s ease, color .15s; }
-.timeline .tl-year:not(.dec):not(.is-sel):not(.is-pin) { opacity: 0; }
-.timeline:hover .tl-year, .timeline.show-all .tl-year, .tl-track:focus-visible .tl-year { opacity: 1 !important; }
 .tl-year.dec { color: var(--ink-2); }
 .tl-year.is-now { color: var(--blue); }
 /* Timeline weicher und interaktiver: Lupe um die Maus, sanftes Ein- und Ausblenden */
@@ -629,8 +627,40 @@ body:has(.state-cube) .timeline .pin-bar[hidden] { display: flex; visibility: hi
   transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s ease, color .25s ease;
 }
 .tl-year.is-sel, .tl-year.is-pin { --sx: -6px; --ss: .18; transform: translateX(calc(var(--f) * -12px + var(--sx))) scale(calc(1 + var(--f) * .45 + var(--ss))); }
-.timeline .tl-year:not(.dec):not(.is-sel):not(.is-pin) { opacity: 0; }
-.timeline:hover .tl-year:not(.dec):not(.is-sel):not(.is-pin) { opacity: calc(.35 + var(--f) * .65) !important; }
-.timeline.show-all .tl-year { opacity: 1 !important; }
 .tl-year:hover { color: var(--blue); }
 .tl-big { transition: color .25s ease; }
+/* Ziehharmonika-Timeline: Position, Grösse und Deckkraft kommen weich aus timeline.js */
+.timeline .tl-list { display: block; }
+.timeline .tl-year { position: absolute; top: 0; left: 0; right: 0; text-align: center; transform-origin: 75% 50%;
+  transition: color .25s ease !important; will-change: transform, opacity; }
+.timeline .tl-year, .timeline:hover .tl-year, .timeline.show-all .tl-year { opacity: var(--o, 1) !important; }
+
+.timeline .tl-year.f-hot { color: var(--blue); }
+/* Cube: "Clear layers" gut sichtbar unter dem Text, nicht mehr in der Timeline */
+.view-head .pin-bar, .pin-bar { position: relative; top: auto; right: auto; z-index: 8; pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 12px; margin-top: 12px; padding: 0; border: 0; background: none;
+  font-size: var(--fs-xs); color: var(--blue); }
+.pin-bar[hidden] { display: none !important; }
+.pin-bar button { font: inherit; font-size: var(--fs-xs); padding: 6px 14px; border: 1px solid var(--blue); border-radius: 0;
+  background: var(--blue); color: #fff; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.pin-bar button:hover { background: none; color: var(--blue); }
+/* markierte Jahre in der Timeline wieder blau (auch Jahrzehnte) */
+.timeline .tl-year.is-pin, .timeline .tl-year.is-sel { color: var(--blue); font-weight: 600; }
+/* Gletscher (Year layers): Bild + Jahr + Werte als eine Zeile pro Ebene, feste Spalte links */
+.ex-side { display: block; left: 0; right: auto; top: 8px; bottom: auto; width: 214px; pointer-events: none; }
+.ex-side .ex-note { width: auto; margin: 0; opacity: .7; }
+.ex-label.ex-row { width: 214px; display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; padding: 0; outline: none; }
+.ex-pic canvas { display: block; width: 64px; aspect-ratio: 1.35; opacity: .8; transition: opacity .2s ease, outline-color .2s ease; outline: 1px solid transparent; outline-offset: 2px; }
+.ex-txt { display: flex; flex-direction: column; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.4; }
+.ex-txt b { font-size: var(--fs-s); font-weight: 500; color: var(--ink); }
+.ex-txt i { font-style: normal; color: var(--ink-2); opacity: .75; }
+.ex-row:hover .ex-pic canvas, .ex-row:focus-visible .ex-pic canvas, .ex-row.on .ex-pic canvas { opacity: 1; outline-color: var(--blue); }
+.ex-row.on .ex-txt b, .ex-row:hover .ex-txt b { color: var(--blue); }
+.ex-lines circle { fill: var(--ink-2); }
+.ex-lines circle.on { fill: var(--blue); }
+.ex-lines path { stroke: var(--rule-2); transition: stroke .2s ease; }
+.ex-lines path.on { stroke: var(--blue); }
+/* "Clear layers" im selben Stil wie der Umschalter "Area with ice cores / Year layers" */
+.view-head .pin-bar, .pin-bar { color: var(--ink-2); margin-top: 10px; }
+.pin-bar button { font: inherit; font-size: var(--fs-xs); padding: 6px 12px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); }
+.pin-bar button:hover { background: transparent; color: var(--blue); }

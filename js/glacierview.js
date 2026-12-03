@@ -165,10 +165,15 @@ window.GlacierView = (function () {
   function labelsHtml() {
     const wrap = App.$("ex-labels");
     const yr = App.state.year;
+    const a0 = D.area(g, D.FIRST);
+    // eine aufgeräumte Zeile pro Ebene: kleines Bild · Jahr · Eisfläche · Veränderung seit 1970
     wrap.innerHTML = built.layers.map((L) => {
       const a = D.area(g, L.year);
-      return `<div class="ex-label${L.active ? " on" : ""}" data-key="${L.key}"><b>${L.year}${L.year === D.LAST ? " (today)" : ""}</b>${a > 0 ? App.fmt(a) + " km² of ice" : "gone"}</div>`;
+      const ch = L.year === D.FIRST || a <= 0 ? "" : `<i>${App.signed(a - a0)} km² since 1970</i>`;
+      return `<div class="ex-label ex-row${L.active ? " on" : ""}" data-key="${L.key}" role="button" tabindex="0" aria-label="Highlight ${L.year}"><span class="ex-pic"></span><span class="ex-txt"><b>${L.year}${L.year === D.LAST ? " (today)" : ""}</b>${a > 0 ? App.fmt(a) + " km² of ice" : "gone"}${ch}</span></div>`;
     }).join("");
+    built.layers.forEach((L) => { const el = wrap.querySelector(`[data-key="${L.key}"] .ex-pic`); if (el) el.appendChild(heightmapCanvas(built.ref, L.year)); });
+    wrap.querySelectorAll(".ex-label").forEach((el) => el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePin(el.dataset.key); } }));
     wrap.querySelectorAll(".ex-label").forEach((el) => {
       el.addEventListener("mouseenter", () => { hover = el.dataset.key; mark(); });
       el.addEventListener("mouseleave", () => { hover = null; mark(); });
@@ -190,7 +195,7 @@ window.GlacierView = (function () {
     const w = stage.container.clientWidth, h = stage.container.clientHeight;
     const svg = App.$("ex-lines");
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const left = 110, paths = [];
+    const paths = [], rows = [];
     built.layers.forEach((L) => {
       let best = null;
       [[-built.hw, -built.hd], [built.hw, -built.hd], [built.hw, built.hd], [-built.hw, built.hd]].forEach(([x, z]) => {
@@ -198,13 +203,18 @@ window.GlacierView = (function () {
         const sx = (v3.x * 0.5 + 0.5) * w, sy = (-v3.y * 0.5 + 0.5) * h;
         if (!best || sx < best.x) best = { x: sx, y: sy };
       });
-      const el = document.querySelector(`#ex-labels .ex-label[data-key="${L.key}"]`);
+      rows.push({ L, x: best.x, y: best.y });
+    });
+    // Zeilen von oben nach unten, mindestens ROW px Abstand, damit sich nichts überlappt
+    const ROW = 62, COL = 214;
+    rows.sort((a, b) => a.y - b.y);
+    let prev = -1e9;
+    rows.forEach((r) => { r.ty = Math.max(r.y, prev + ROW); prev = r.ty; });
+    rows.forEach((r) => {
+      const el = document.querySelector(`#ex-labels .ex-label[data-key="${r.L.key}"]`);
       if (!el) return;
-      // Beschriftung direkt links vom Stapel (die Bilder stehen ganz links)
-      const lx = Math.max(left, best.x - 200);
-      el.style.transform = `translate(${lx.toFixed(1)}px, ${(best.y - 34).toFixed(1)}px)`;
-      const x0 = lx + 45;
-      paths.push(`<path class="${isOn(L.key) ? "on" : ""}" d="M${x0},${best.y} H${best.x - 6} M${x0},${best.y - 4} V${best.y + 4}"/>`);
+      el.style.transform = `translate(0px, ${(r.ty - 26).toFixed(1)}px)`;
+      paths.push(`<path class="${isOn(r.L.key) ? "on" : ""}" d="M${COL},${r.ty} H${COL + 14} L${COL + 26},${r.y} H${r.x - 6}"/><circle class="${isOn(r.L.key) ? "on" : ""}" cx="${r.x - 6}" cy="${r.y}" r="2"/>`);
     });
     svg.innerHTML = paths.join("");
   }
@@ -213,21 +223,9 @@ window.GlacierView = (function () {
   function thumbs() {
     const side = App.$("ex-side");
     side.innerHTML = "";
-    built.layers.slice().reverse().forEach((L) => {
-      const f = document.createElement("figure"); f.className = "ex-thumb"; f.dataset.key = L.key;
-      f.appendChild(heightmapCanvas(built.ref, L.year));
-      const c = document.createElement("figcaption"); c.textContent = String(L.year); f.appendChild(c);
-      // Bild anklickbar: wählt das Jahr; beim Darüberfahren leuchtet die Ebene
-      f.tabIndex = 0; f.setAttribute("role", "button"); f.setAttribute("aria-label", "Show " + L.year);
-      f.addEventListener("mouseenter", () => { hover = L.key; mark(); });
-      f.addEventListener("mouseleave", () => { hover = null; mark(); });
-      f.addEventListener("click", () => togglePin(L.key));
-      f.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePin(L.key); } });
-      side.appendChild(f);
-    });
     const yr = App.state.year, a = D.area(g, yr), a0 = D.area(g, D.FIRST);
     const p = document.createElement("p"); p.className = "ex-note";
-    p.textContent = a > 0 ? `${App.signed(a - a0)} km² since 1970. Outlines from the Swiss Glacier Inventory 1973, 2016 and 2023, years in between interpolated. Ice thickness is modelled.` : `${g.goneText}.`;
+    p.textContent = a > 0 ? `Outlines from the Swiss Glacier Inventory 1973, 2016 and 2023, years in between interpolated. Ice thickness is modelled.` : `${g.goneText}.`;
     side.appendChild(p);
     mark();
   }

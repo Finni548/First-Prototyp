@@ -297,7 +297,7 @@ window.CubeView = (function () {
       if (what === "route") setMode(s.mode);
       else updateYear();
       App.$("pin-bar").hidden = !(big() && pinned.size);
-      App.$("pin-count").textContent = pinned.size === 1 ? "1 year" : pinned.size + " years";
+      App.$("pin-count").textContent = pinned.size === 1 ? "1 layer shown" : pinned.size + " layers shown";
     });
     updateYear();
   }

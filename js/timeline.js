@@ -30,7 +30,9 @@ window.Timeline = (function () {
   }
 
   // Ziehen über die Liste
+  let nearest = null;
   function yearAt(clientY) {
+    if (nearest) { const y = nearest(clientY); if (y != null) return y; }
     const r = list.getBoundingClientRect();
     const t = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
     return Math.round(D.LAST - t * (D.LAST - D.FIRST));
@@ -73,20 +75,64 @@ window.Timeline = (function () {
     let showT = null;
     const showAll = () => { tl.classList.add("show-all"); clearTimeout(showT); showT = setTimeout(() => tl.classList.remove("show-all"), 1400); };
     track.addEventListener("wheel", showAll, { passive: true });
-    // Lupen-Effekt: Jahre nahe an der Maus werden grösser und rücken heraus (weich, per rAF)
-    let mY = null, raf = 0;
+    // Ziehharmonika: in Ruhe liegen die Jahre gleichmässig eng beieinander,
+    // rund um die Maus gehen sie weich auseinander (Fisheye), der Rest rückt zusammen.
+    // Alles wird pro Frame sanft nachgezogen (lerp), damit es ruhig fürs Auge bleibt.
     const items = () => list.querySelectorAll(".tl-year");
-    const lens = () => {
+    const st = new Map();            // pro Jahr: aktuelle y, Grösse, Versatz, Deckkraft
+    let mY = null, focus = null, amt = 0, raf = 0;
+    const D = 2.4, SIG = 30;         // Stärke der Spreizung · Radius der Lupe (px)
+    const lerp = (a, b, k) => a + (b - a) * k;
+    const frame = () => {
       raf = 0;
-      items().forEach((b) => {
-        let f = 0;
-        if (mY != null) { const r = b.getBoundingClientRect(), d = (r.top + r.height / 2 - mY) / 26; f = Math.exp(-d * d); }
-        b.style.setProperty("--f", f.toFixed(3));
+      const bs = items(), n = bs.length; if (!n) return;
+      const H = list.clientHeight, h = bs[0].offsetHeight || 12, span = Math.max(1, H - h);
+      const pitch = span / (n - 1);
+      const inside = mY != null && mY >= -12 && mY <= H + 12;
+      amt = lerp(amt, inside || dragging ? 1 : 0, .14);
+      if (inside) focus = focus == null ? mY - h / 2 : lerp(focus, Math.max(0, Math.min(span, mY - h / 2)), .3);
+      const F = focus == null ? span / 2 : focus, Dk = D * amt;
+      const all = tl.classList.contains("show-all");
+      let moving = Math.abs(amt - (inside || dragging ? 1 : 0)) > .002;
+      bs.forEach((b, i) => {
+        const x = i * pitch;
+        let y = x, g1 = 1;
+        if (Dk > .001) {
+          const L = x < F ? F : span - F, d = Math.abs(x - F), tt = L > 0 ? d / L : 0;
+          const g = (Dk + 1) * tt / (Dk * tt + 1);
+          g1 = (Dk + 1) / Math.pow(Dk * tt + 1, 2);           // örtlicher Abstand (relativ)
+          y = x < F ? F - g * L : F + g * L;
+        }
+        const q = (y - F) / SIG, f = amt * Math.exp(-q * q);
+        const sel = b.classList.contains("is-sel") || b.classList.contains("is-pin");
+        const dec = b.classList.contains("dec");
+        const gap = pitch * g1;
+        const oT = sel || dec ? 1 : all ? 1 : amt * Math.max(0, Math.min(1, (gap - 9) / 9));
+        const tg = { y, s: 1 + f * .5 + (sel ? .18 : 0), x: -f * 12 - (sel ? 6 : 0), o: oT };
+        let c = st.get(b);
+        if (!c) { c = { ...tg }; st.set(b, c); }
+        c.y = lerp(c.y, tg.y, .32); c.s = lerp(c.s, tg.s, .22); c.x = lerp(c.x, tg.x, .22); c.o = lerp(c.o, tg.o, .18);
+        if (Math.abs(c.y - tg.y) > .2 || Math.abs(c.s - tg.s) > .002 || Math.abs(c.o - tg.o) > .01 || Math.abs(c.x - tg.x) > .1) moving = true;
+        b.style.transform = `translate(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px) scale(${c.s.toFixed(3)})`;
+        b.style.setProperty("--o", c.o.toFixed(3));
+        b.style.pointerEvents = c.o < .3 ? "none" : "";
+        b.classList.toggle("f-hot", f > .8);
       });
+      if (moving) ask();
     };
-    const ask = () => { if (!raf) raf = requestAnimationFrame(lens); };
-    tl.addEventListener("pointermove", (e) => { mY = e.clientY; ask(); });
+    const ask = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    tl.addEventListener("pointermove", (e) => { mY = e.clientY - list.getBoundingClientRect().top; ask(); });
     tl.addEventListener("pointerleave", () => { mY = null; ask(); });
+    window.addEventListener("resize", ask);
+    App.onChange(ask);
+    new MutationObserver(ask).observe(tl, { attributes: true, attributeFilter: ["class"] });
+    // Jahr unter der Maus = das Jahr, das dort gerade sichtbar steht
+    nearest = (clientY) => {
+      const top = list.getBoundingClientRect().top; let best = null, bd = 1e9;
+      items().forEach((b) => { const c = st.get(b); if (!c) return; const d = Math.abs(top + c.y + b.offsetHeight / 2 - clientY); if (d < bd) { bd = d; best = +b.dataset.year; } });
+      return best;
+    };
+    ask();
     list.addEventListener("pointerdown", showAll);
     list.addEventListener("pointermove", () => { if (dragging) showAll(); });
     track.addEventListener("wheel", (e) => { e.preventDefault(); stop(); App.setYear(App.state.year - Math.sign(e.deltaY)); }, { passive: false });
