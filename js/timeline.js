@@ -22,7 +22,8 @@ window.Timeline = (function () {
 
   function mark() {
     const y = App.state.year;
-    const pins = App.state.mode === "cube" && window.CubeView ? CubeView.pinnedYears() : [];
+    const m = App.state.mode;
+    const pins = m === "cube" && window.CubeView ? CubeView.pinnedYears() : m === "glacier" && window.GlacierView ? GlacierView.picks() : [];
     list.querySelectorAll(".tl-year").forEach((b) => { b.classList.toggle("is-sel", +b.dataset.year === y); b.classList.toggle("is-pin", pins.includes(+b.dataset.year)); });
     big.textContent = y;
     big.classList.toggle("is-now", y === D.LAST);
@@ -68,7 +69,10 @@ window.Timeline = (function () {
     list.addEventListener("pointerup", (e) => {
       dragging = false; list.releasePointerCapture(e.pointerId);
       // Cube: ein Klick (ohne Ziehen) wählt ein weiteres Jahr dazu bzw. wieder ab
-      if (App.state.mode === "cube" && Math.abs(e.clientY - downY) < 4) CubeView.togglePin(yearAt(e.clientY));
+      if (Math.abs(e.clientY - downY) < 4) {
+        if (App.state.mode === "cube") CubeView.togglePin(yearAt(e.clientY));
+        else if (App.state.mode === "glacier") GlacierView.togglePick(yearAt(e.clientY));
+      }
     });
     // im Ruhezustand nur Jahrzehnte; beim Scrollen / Ziehen kurz alle Jahre zeigen
     const tl = track.closest(".timeline");

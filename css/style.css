@@ -664,3 +664,11 @@ body:has(.state-cube) .timeline .pin-bar[hidden] { display: flex; visibility: hi
 .view-head .pin-bar, .pin-bar { color: var(--ink-2); margin-top: 10px; }
 .pin-bar button { font: inherit; font-size: var(--fs-xs); padding: 6px 12px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); }
 .pin-bar button:hover { background: transparent; color: var(--blue); }
+/* "Clear layers" immer in einer eigenen Zeile (auch unter dem Umschalter der Gletscher-Seite) */
+.view-head .pin-bar, .pin-bar { display: flex; width: max-content; }
+/* viele Ebenen: kompakte Zeilen */
+.ex-labels.compact .ex-label.ex-row { grid-template-columns: 44px 1fr; gap: 10px; }
+.ex-labels.compact .ex-pic canvas { width: 44px; }
+.ex-labels.compact .ex-txt i { display: none; }
+/* Gletscher-Seite: "Clear layers" rechts neben dem Umschalter, gleiche Zeile */
+.view-head .view-toggle:not([hidden]) + .pin-bar { display: inline-flex; margin: 0 0 0 20px; vertical-align: top; }

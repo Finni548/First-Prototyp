@@ -32,7 +32,7 @@ window.Home = (function () {
         lede: "Each layer is one year. Click years in the timeline to show several layers at once; click again to hide one. Point at a pin to open a glacier.",
         crumbs: [C("Overview", "home"), C("Cube")] },
       glacier: g && { title: g.name,
-        lede: "The area year by year: each plate shows the terrain with contour lines every 100 m and the ice in blue. Click a plate to open the area with its ice cores.",
+        lede: "The area year by year: each plate shows the terrain with contour lines every 100 m and the ice in blue. Click years in the timeline to stack them as layers; click again to hide one. Click a plate to open the area with its ice cores.",
         crumbs: s.via === "map" ? [C("Overview", "home"), C("Map", "map"), C(g.name)] : [C("Overview", "home"), C("Cube", "cube"), C(g.name)] },
       map: { title: "Glacier map",
         lede: "Point at a pin to see the glacier, click to open its area. Drag to rotate the map, scroll to zoom.",

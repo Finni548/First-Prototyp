@@ -14,15 +14,21 @@ window.GlacierView = (function () {
   const GAP = 2.3, ROWS = 84, ICE_T = 0.22;        // Abstand, Anzahl Linien, Eisdicke (Welt-Einheiten, überhöht)
   let stage = null, root, g = null, built = null, hover = null;
   const pinned = new Set();   // zusätzlich hervorgehobene Jahre (das gewählte Jahr bleibt)
+  const picks = new Set();    // in der Timeline angeklickte Jahre: werden als eigene Ebenen gestapelt (wie beim Cube)
   const v3 = new THREE.Vector3();
   const INK = new THREE.Color("#2a2f37"), BLUE = new THREE.Color("#2e48cf"), ICE = new THREE.Color("#2e48cf");
 
   const boxFor = (g) => D.boxFor(g, 0.14, 0.095);
-  const yearsShown = () => { const y = App.state.year; return YEARS.includes(y) || y < YEARS[YEARS.length - 1] ? [...YEARS.filter((x) => x !== y), y].sort((a, b) => a - b) : [...YEARS, y]; };
+  const yearsShown = () => {
+    if (picks.size) return [...new Set([...yearsDefault(), ...picks])].sort((a, b) => a - b);   // wie beim Cube: zu den Grundebenen dazu
+    return yearsDefault();
+  };
+  const yearsDefault = () => { const y = App.state.year; return YEARS.includes(y) || y < YEARS[YEARS.length - 1] ? [...YEARS.filter((x) => x !== y), y].sort((a, b) => a - b) : [...YEARS, y]; };
 
   // ---------- eine Ebene: Relief wie im Gebiet der Karte (Höhenlinien alle 100 m, Eis dunkelblau) ----------
   function reliefFor(year) {
-    const key = YEARS.includes(year) ? year : "sel";
+    // pro Platz im Stapel ein eigenes Relief (wird wiederverwendet, nur das Jahr wechselt)
+    const key = "n" + (reliefFor.slot++);
     let r = built.rel[key];
     if (!r) {
       r = Scene3D.buildRelief({ ...built.box, nx: 110, width: 5.4, vscale: 1.1, floor: built.minE - 80, base: -0.12, glass: false, shadow: false,
@@ -111,7 +117,7 @@ window.GlacierView = (function () {
 
   function build(glacier) {
     if (built) { stage.scene.remove(built.group); }
-    g = glacier; pinned.clear();
+    g = glacier; pinned.clear(); picks.clear();
     const box = boxFor(g);
     let minE = 1e9;
     for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++)
@@ -129,6 +135,10 @@ window.GlacierView = (function () {
     built.group.clear();
     const yr = App.state.year;
     const ys = yearsShown();
+    reliefFor.slot = 0;
+    // viele Ebenen: Abstand verkleinern, damit der Stapel gleich hoch bleibt
+    const gap = ys.length > 5 ? Math.max(1.2, GAP * 4 / (ys.length - 1)) : GAP;
+    built.gap = gap;
     built.layers = ys.map((y, n) => {
       const active = y === yr;
       const R = reliefFor(y);
@@ -136,7 +146,7 @@ window.GlacierView = (function () {
       L.grp.add(R.group);
       L.grp.add(Scene3D.ringLine(ref.W / 2 + 0.02, ref.DEP / 2 + 0.02, -0.12, active ? BLUE : INK, active ? 0.9 : 0.3));
       L.grp.add(brackets(ref.W / 2, ref.DEP / 2, -0.12, active));
-      L.grp.position.y = n * GAP;
+      L.grp.position.y = n * gap;
       L.grp.userData.year = y;
       built.group.add(L.grp);
       // leichtes Leuchten beim Darüberfahren (Beschriftung oder Bild rechts)
@@ -145,10 +155,10 @@ window.GlacierView = (function () {
       tint.rotation.x = -Math.PI / 2; tint.position.y = 0.01;
       glow.add(tint, Scene3D.ringLine(ref.W / 2 + 0.05, ref.DEP / 2 + 0.05, -0.02, BLUE, 0.9), brackets(ref.W / 2, ref.DEP / 2, -0.02, true));
       glow.visible = false; L.grp.add(glow);
-      return { key: "y" + y, year: y, y: n * GAP, active, glow, grp: L.grp };
+      return { key: "y" + y, year: y, y: n * gap, active, glow, grp: L.grp };
     });
     // leere Deckplatte oben (wie in der Referenz)
-    const topY = ys.length * GAP;
+    const topY = ys.length * gap;
     const lid = new THREE.Mesh(new THREE.PlaneGeometry(ref.W, ref.DEP), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
     lid.rotation.x = -Math.PI / 2; lid.position.y = topY;
     built.group.add(lid, Scene3D.ringLine(built.hw, built.hd, topY, INK, 0.35), brackets(built.hw, built.hd, topY, false));
@@ -206,14 +216,15 @@ window.GlacierView = (function () {
       rows.push({ L, x: best.x, y: best.y });
     });
     // Zeilen von oben nach unten, mindestens ROW px Abstand, damit sich nichts überlappt
-    const ROW = 62, COL = 214;
+    const compact = rows.length > 5, ROW = compact ? 40 : 62, COL = 214;
+    App.$("ex-labels").classList.toggle("compact", compact);
     rows.sort((a, b) => a.y - b.y);
     let prev = -1e9;
     rows.forEach((r) => { r.ty = Math.max(r.y, prev + ROW); prev = r.ty; });
     rows.forEach((r) => {
       const el = document.querySelector(`#ex-labels .ex-label[data-key="${r.L.key}"]`);
       if (!el) return;
-      el.style.transform = `translate(0px, ${(r.ty - 26).toFixed(1)}px)`;
+      el.style.transform = `translate(0px, ${(r.ty - (compact ? 16 : 26)).toFixed(1)}px)`;
       paths.push(`<path class="${isOn(r.L.key) ? "on" : ""}" d="M${COL},${r.ty} H${COL + 14} L${COL + 26},${r.y} H${r.x - 6}"/><circle class="${isOn(r.L.key) ? "on" : ""}" cx="${r.x - 6}" cy="${r.y}" r="2"/>`);
     });
     svg.innerHTML = paths.join("");
@@ -277,5 +288,7 @@ window.GlacierView = (function () {
       cancelAnimationFrame(pending); pending = requestAnimationFrame(layout);   // höchstens einmal pro Frame neu aufbauen
     });
   }
-  return { init, show, hide, place, isOn: () => !!built && !root.hidden };
+  function togglePick(y) { picks.has(y) ? picks.delete(y) : picks.add(y); App.emit("pins"); }
+  function clearPicks() { picks.clear(); pinned.clear(); App.emit("pins"); }
+  return { init, show, hide, place, togglePick, clearPicks, picks: () => [...picks], isOn: () => !!built && !root.hidden };
 })();

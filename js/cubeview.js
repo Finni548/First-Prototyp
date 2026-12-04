@@ -280,7 +280,11 @@ window.CubeView = (function () {
     el.addEventListener("pointerleave", onLeave);
     el.addEventListener("pointerup", onClick);
 
-    App.$("pin-clear").addEventListener("click", (e) => { e.stopPropagation(); pinned.clear(); relight(); App.emit("pins"); });
+    App.$("pin-clear").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (App.state.mode === "glacier" && window.GlacierView) return GlacierView.clearPicks();
+      pinned.clear(); relight(); App.emit("pins");
+    });
 
     const panel = App.$("panel-cube");
     const open = () => {
@@ -296,8 +300,9 @@ window.CubeView = (function () {
     App.onChange((s, what) => {
       if (what === "route") setMode(s.mode);
       else updateYear();
-      App.$("pin-bar").hidden = !(big() && pinned.size);
-      App.$("pin-count").textContent = pinned.size === 1 ? "1 layer shown" : pinned.size + " layers shown";
+      const gl = s.mode === "glacier" && window.GlacierView, n = gl ? GlacierView.picks().length : pinned.size;
+      App.$("pin-bar").hidden = !((gl || big()) && n);
+      App.$("pin-count").textContent = n === 1 ? "1 layer shown" : n + " layers shown";
     });
     updateYear();
   }
