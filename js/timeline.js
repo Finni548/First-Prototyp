@@ -31,11 +31,12 @@ window.Timeline = (function () {
   }
 
   // Ziehen über die Liste
-  let nearest = null;
+  // Jahr an der Mausposition: die Lupe hält immer genau dieses Jahr unter der Maus,
+  // deshalb hängt die Auswahl nicht davon ab, wie weit die Animation gerade ist
   function yearAt(clientY) {
-    if (nearest) { const y = nearest(clientY); if (y != null) return y; }
-    const r = list.getBoundingClientRect();
-    const t = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
+    const r = list.getBoundingClientRect(), first = list.querySelector(".tl-year");
+    const h = first ? first.offsetHeight : 0, span = Math.max(1, r.height - h);
+    const t = Math.max(0, Math.min(1, (clientY - r.top - h / 2) / span));
     return Math.round(D.LAST - t * (D.LAST - D.FIRST));
   }
 
@@ -63,15 +64,15 @@ window.Timeline = (function () {
   function init() {
     track = App.$("tl-track"); list = App.$("tl-list"); big = App.$("tl-big"); playBtn = App.$("play-btn");
     build();
-    let dragging = false, downY = 0;
-    list.addEventListener("pointerdown", (e) => { dragging = true; downY = e.clientY; stop(); list.setPointerCapture(e.pointerId); App.setYear(yearAt(e.clientY)); });
+    let dragging = false, downY = 0, downYear = null;
+    list.addEventListener("pointerdown", (e) => { dragging = true; downY = e.clientY; downYear = yearAt(e.clientY); stop(); list.setPointerCapture(e.pointerId); App.setYear(downYear); });
     list.addEventListener("pointermove", (e) => { if (dragging) App.setYear(yearAt(e.clientY)); });
     list.addEventListener("pointerup", (e) => {
       dragging = false; list.releasePointerCapture(e.pointerId);
       // Cube: ein Klick (ohne Ziehen) wählt ein weiteres Jahr dazu bzw. wieder ab
       if (Math.abs(e.clientY - downY) < 4) {
-        if (App.state.mode === "cube") CubeView.togglePin(yearAt(e.clientY));
-        else if (App.state.mode === "glacier") GlacierView.togglePick(yearAt(e.clientY));
+        if (App.state.mode === "cube") CubeView.togglePin(downYear);
+        else if (App.state.mode === "glacier") GlacierView.togglePick(downYear);
       }
     });
     // im Ruhezustand nur Jahrzehnte; beim Scrollen / Ziehen kurz alle Jahre zeigen
@@ -87,14 +88,18 @@ window.Timeline = (function () {
     let mY = null, focus = null, amt = 0, raf = 0;
     const D = 2.4, SIG = 30;         // Stärke der Spreizung · Radius der Lupe (px)
     const lerp = (a, b, k) => a + (b - a) * k;
-    const frame = () => {
+    let last = 0;
+    const frame = (now) => {
       raf = 0;
+      const dt = last ? Math.min(250, now - last) : 16; last = now;
+      const K = (k) => 1 - Math.pow(1 - k, dt / 16.7);   // k ist pro 60-fps-Bild gemeint
       const bs = items(), n = bs.length; if (!n) return;
       const H = list.clientHeight, h = bs[0].offsetHeight || 12, span = Math.max(1, H - h);
       const pitch = span / (n - 1);
       const inside = mY != null && mY >= -12 && mY <= H + 12;
-      amt = lerp(amt, inside || dragging ? 1 : 0, .14);
-      if (inside) focus = focus == null ? mY - h / 2 : lerp(focus, Math.max(0, Math.min(span, mY - h / 2)), .3);
+      amt = lerp(amt, inside || dragging ? 1 : 0, K(.14));
+      // Mittelpunkt sitzt sofort an der Maus: die Zahl, auf die man zielt, bleibt stehen, nur die Nachbarn weichen weich aus
+      if (inside) focus = Math.max(0, Math.min(span, mY - h / 2));
       const F = focus == null ? span / 2 : focus, Dk = D * amt;
       const all = tl.classList.contains("show-all");
       let moving = Math.abs(amt - (inside || dragging ? 1 : 0)) > .002;
@@ -115,14 +120,14 @@ window.Timeline = (function () {
         const tg = { y, s: 1 + f * .5 + (sel ? .18 : 0), x: -f * 12 - (sel ? 6 : 0), o: oT };
         let c = st.get(b);
         if (!c) { c = { ...tg }; st.set(b, c); }
-        c.y = lerp(c.y, tg.y, .32); c.s = lerp(c.s, tg.s, .22); c.x = lerp(c.x, tg.x, .22); c.o = lerp(c.o, tg.o, .18);
+        c.y = lerp(c.y, tg.y, K(.32)); c.s = lerp(c.s, tg.s, K(.22)); c.x = lerp(c.x, tg.x, K(.22)); c.o = lerp(c.o, tg.o, K(.18));
         if (Math.abs(c.y - tg.y) > .2 || Math.abs(c.s - tg.s) > .002 || Math.abs(c.o - tg.o) > .01 || Math.abs(c.x - tg.x) > .1) moving = true;
         b.style.transform = `translate(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px) scale(${c.s.toFixed(3)})`;
         b.style.setProperty("--o", c.o.toFixed(3));
         b.style.pointerEvents = c.o < .3 ? "none" : "";
         b.classList.toggle("f-hot", f > .8);
       });
-      if (moving) ask();
+      if (moving) ask(); else last = 0;
     };
     const ask = () => { if (!raf) raf = requestAnimationFrame(frame); };
     tl.addEventListener("pointermove", (e) => { mY = e.clientY - list.getBoundingClientRect().top; ask(); });
@@ -130,12 +135,6 @@ window.Timeline = (function () {
     window.addEventListener("resize", ask);
     App.onChange(ask);
     new MutationObserver(ask).observe(tl, { attributes: true, attributeFilter: ["class"] });
-    // Jahr unter der Maus = das Jahr, das dort gerade sichtbar steht
-    nearest = (clientY) => {
-      const top = list.getBoundingClientRect().top; let best = null, bd = 1e9;
-      items().forEach((b) => { const c = st.get(b); if (!c) return; const d = Math.abs(top + c.y + b.offsetHeight / 2 - clientY); if (d < bd) { bd = d; best = +b.dataset.year; } });
-      return best;
-    };
     ask();
     list.addEventListener("pointerdown", showAll);
     list.addEventListener("pointermove", () => { if (dragging) showAll(); });
