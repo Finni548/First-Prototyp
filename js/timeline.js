@@ -25,8 +25,7 @@ window.Timeline = (function () {
     const m = App.state.mode;
     const pins = m === "cube" && window.CubeView ? CubeView.pinnedYears() : m === "glacier" && window.GlacierView ? GlacierView.picks() : [];
     list.querySelectorAll(".tl-year").forEach((b) => { b.classList.toggle("is-sel", +b.dataset.year === y); b.classList.toggle("is-pin", pins.includes(+b.dataset.year)); });
-    big.textContent = y;
-    big.classList.toggle("is-now", y === D.LAST);
+    big.textContent = "Year";          // Überschrift der Timeline (das gewählte Jahr ist in der Liste blau)
     track.setAttribute("aria-valuenow", y);
   }
 

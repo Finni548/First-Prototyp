@@ -10,7 +10,9 @@ window.Home = (function () {
   const ROTATOR = `Switzerland’s ice <span class="rotator" aria-live="polite"><span class="rot-word">is melting.</span></span>`;
   let page, lastMode = null;
 
+  // Titel bleibt fest: „Switzerland’s ice is melting.“ (früher wechselnde Wörter)
   function rotator() {
+    return;
     const words = ["is melting.", "is vanishing.", "turns to water.", "reshapes the Alps."];
     let i = 0;
     setInterval(() => {
