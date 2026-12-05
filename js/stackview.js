@@ -10,12 +10,12 @@
    ========================================================================= */
 window.StackView = (function () {
   const D = GLACIER_DATA;
-  const GAP = 1.62, HV = 1.3, NX = 190;
+  const GAP = 1.62, HV = 0.85, NX = 190;   // HV: Höhe des Eisblocks (etwas flacher, passt zu den anderen Ebenen)
   let cornerLines, cornerTop0 = 1, stage, root, plates = [], labels, glLabels, pins = [], paused = false, focus = -1, backBtn, vol, hoverPlate = -1, built = false;
   const v3 = new THREE.Vector3();
   const C = () => Scene3D.C;
 
-  const CAM = { theta: 0.6, phi: 1.17, radius: 46, target: [0, 3.55, 0], shift: 0.03 };
+  const CAM = { theta: 0.6, phi: 1.17, radius: 48, target: [0, 3.75, 0], shift: 0.045 };
 
   // ---------------- Ebenen ----------------
   function relief(extra = {}) {
@@ -109,6 +109,7 @@ window.StackView = (function () {
     // ---------- 02 Sun & shade ----------
     // Sonne aus Süden, 35° hoch: wie direkt trifft sie jeden Hang? (aus dem Höhenmodell gerechnet)
     const sun = new Float32Array(N), north = new Uint8Array(N);
+    const NXa = new Float32Array(N), NYa = new Float32Array(N), NZa = new Float32Array(N);   // Hang-Normalen für den Tageslauf
     const sx = 0, sy = Math.sin(35 * Math.PI / 180), sz = -Math.cos(35 * Math.PI / 180);   // z: Norden = negativ
     for (let j = 1; j < G.FY - 1; j++) for (let i = 1; i < G.FN - 1; i++) {
       const k = j * G.FN + i;
@@ -116,6 +117,7 @@ window.StackView = (function () {
       const nx = -dx, ny = 1, nz = -dz, l = Math.hypot(nx, ny, nz);
       // Sonne steht im Süden → Richtung zur Sonne zeigt nach +z (Süden)
       sun[k] = Math.max(0, (nx * sx + ny * sy + nz * -sz) / l);
+      NXa[k] = nx / l; NYa[k] = ny / l; NZa[k] = nz / l;
       north[k] = dz > 0.02 ? 1 : 0;        // Hang steigt nach Süden an → schaut nach Norden
     }
     const cvS = document.createElement("canvas"); cvS.width = G.FN; cvS.height = G.FY;
@@ -131,10 +133,20 @@ window.StackView = (function () {
     const meltLines = new THREE.LineSegments(new THREE.BufferGeometry(),
       new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     melt.group.add(meltLines);
+    let meltSteps = [], meltT = 1;
+    // Scroll-Geschichte: t = 0 nur die Quellen im Eis … 1 alle Wege bis ins Tal
+    const flow = (tt) => {
+      meltT = tt;
+      const maxS = meltSteps.length ? meltSteps[meltSteps.length - 1] : 0, lim = tt * maxS;
+      let lo = 0, hi = meltSteps.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (meltSteps[m] <= lim) lo = m + 1; else hi = m; }
+      meltLines.geometry.setDrawRange(0, tt >= 1 ? Infinity : lo * 2);
+    };
     P.push({ r: melt, key: "melt", num: "03", title: "Meltwater",
       text: () => `Where the water of the ice runs downhill.`,
       legend: `<span class="lg-sw" style="background:linear-gradient(#3a404a 40%,#fff 40%,#fff 60%,#3a404a 60%)"></span>Water path <span class="lg-sw" style="background:#7f95e3"></span>In the ice`,
       update: () => {} });
+    P[2].flow = flow;
 
     // ---------- 04 Vanished glaciers ----------
     const van = relief({ border: true, nx: 160, vscale: 0.001 });
@@ -151,7 +163,14 @@ window.StackView = (function () {
       mtx.makeScale(r, 1, r).setPosition(van.lonToX(lo), 0.03 + (st ? 0 : 0.01), van.latToZ(la));
       if (st === 0) alive.setMatrixAt(ia++, mtx); else gone.setMatrixAt(ig++, mtx);
     }
-    van.group.add(gone, alive);
+    // dieselben verschwundenen Gletscher als volle Scheiben (gross zuerst): count verkleinern = kleinste verschwinden zuerst
+    const goneIdx = []; for (let i = 0; i < NP; i++) if (PTS[i * 4 + 3]) goneIdx.push(i);
+    goneIdx.sort((p, q) => PTS[q * 4 + 2] - PTS[p * 4 + 2]);
+    const goneFill = new THREE.InstancedMesh(disc, alive.material, goneIdx.length);
+    goneIdx.forEach((i, n) => { const lo = PTS[i * 4], la = PTS[i * 4 + 1], a = PTS[i * 4 + 2], r = 0.03 + Math.sqrt(a) * 0.016;
+      mtx.makeScale(r, 1, r).setPosition(van.lonToX(lo), 0.045, van.latToZ(la)); goneFill.setMatrixAt(n, mtx); });
+    goneFill.count = 0;
+    van.group.add(gone, alive, goneFill);
     let goneA = 0, smallGone = 0;
     for (let i = 0; i < NP; i++) if (PTS[i * 4 + 3]) { goneA += PTS[i * 4 + 2]; if (PTS[i * 4 + 2] < 0.1) smallGone++; }
     const vanCard = { kicker: "Vanished glaciers, 1973–2016", num: String(D.vanished.count), unit: "glaciers",
@@ -162,16 +181,39 @@ window.StackView = (function () {
       text: () => `Glaciers of 1973; ${D.vanished.count} gone by 2016.`,
       legend: `<span class="lg-sw" style="background:#2e48cf;border-radius:50%"></span>Still there <span class="lg-sw" style="border:1.5px solid #6d7480;border-radius:50%;background:none"></span>Gone by 2016`,
       update: () => {} });
+    P[3].fade = (tt) => { const n = goneIdx.length; goneFill.count = Math.round(n * (1 - tt)); return n - goneFill.count; };
+    P[3].nAll = NP; P[3].nGone = goneIdx.length;
 
     // ---------- Jahr: Sonne-Ebene und Schmelzwasser neu ----------
     const SKIP = 4, MAXS = 900;
+    let lastF = null, sunNow = sun;
+    // Tageslauf für die Scroll-Geschichte: a = 0 Morgen (Osten) … 1 Abend (Westen)
+    const sunDay = new Float32Array(N);
+    P[1].day = (a) => {
+      const al = (a * 2 - 1) * Math.PI / 2, el = (8 + 47 * Math.sin(a * Math.PI)) * Math.PI / 180;
+      const dx = -Math.sin(al) * Math.cos(el), dy = Math.sin(el), dz = Math.cos(al) * Math.cos(el);
+      for (let k = 0; k < N; k++) sunDay[k] = Math.max(0, NXa[k] * dx + NYa[k] * dy + NZa[k] * dz);
+      sunNow = sunDay;
+      const f = lastF || G.field.at(App.state.year), d = imgS.data; let ice = 0, dark = 0;
+      for (let k = 0; k < N; k++) {
+        const v = G.M[k] === 1 ? 42 + sunDay[k] * 212 : 236, p = k * 4;
+        let r = v, g = v + 2, b = v + 6;
+        if (G.M[k] === 2) { r = 214; g = 222; b = 232; }
+        if (f[k] >= 0.25) { ice++; if (sunDay[k] < 0.45) dark++; const s = 0.55 + sunDay[k] * 0.45; r = 46 * s; g = 72 * s; b = 207 * s + 30 * (1 - s); }
+        d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
+      }
+      ctxS.putImageData(imgS, 0, 0); sunPlate.tex.needsUpdate = true;
+      sunNow = sun;
+      return Math.round(dark / Math.max(1, ice) * 100);
+    };
     P[0].update = (y) => {
       map.setYear(y);
       const f = G.field.at(y);
       // 02: Sonne/Schatten + Eis, Anteil Eis an Nordhängen
+      lastF = f;
       const d = imgS.data; let ice = 0, iceN = 0;
       for (let k = 0; k < N; k++) {
-        const v = G.M[k] === 1 ? 42 + sun[k] * 212 : 236, p = k * 4;
+        const v = G.M[k] === 1 ? 42 + sunNow[k] * 212 : 236, p = k * 4;
         let r = v, g = v + 2, b = v + 6;
         if (G.M[k] === 2) { r = 214; g = 222; b = 232; }
         if (f[k] >= 0.25) { r = 46; g = 72; b = 207; ice++; if (north[k]) iceN++; }
@@ -184,7 +226,7 @@ window.StackView = (function () {
         sub: "Glaciers last longest where the sun reaches them least. Light and shade are modelled from the swisstopo terrain, with the sun in the south.",
         rows: [["Ice on north slopes", App.fmt(D.chArea(y) * iceN / Math.max(1, ice), 0) + " km²"], ["Ice on other slopes", App.fmt(D.chArea(y) * (1 - iceN / Math.max(1, ice)), 0) + " km²"]] };
       // 03: Schmelzwasser-Wege (steilster Abstieg im Gelände)
-      const pos = [], col = []; let seeds = 0;
+      const pos = [], col = [], segs = []; let seeds = 0;
       for (let j = 1; j < G.FY - 1; j += SKIP) for (let i = 1; i < G.FN - 1; i += SKIP) {
         let k = j * G.FN + i;
         if (f[k] < 0.25) continue;
@@ -201,13 +243,16 @@ window.StackView = (function () {
           if (best < 0) break;
           const bx = best % G.FN, bz = (best / G.FN) | 0;
           const lo0 = lonOf(x, G.FN), la0 = latOf(z, G.FY), lo1 = lonOf(bx, G.FN), la1 = latOf(bz, G.FY);
-          pos.push(melt.lonToX(lo0), melt.heightAt(lo0, la0) + 0.02, melt.latToZ(la0), melt.lonToX(lo1), melt.heightAt(lo1, la1) + 0.02, melt.latToZ(la1));
           const src = f[k] >= 0.25, c = src ? [0.37, 0.53, 0.88] : [0.8, 0.83, 0.88];
-          col.push(...c, ...c);
+          segs.push([s, melt.lonToX(lo0), melt.heightAt(lo0, la0) + 0.02, melt.latToZ(la0), melt.lonToX(lo1), melt.heightAt(lo1, la1) + 0.02, melt.latToZ(la1), ...c]);
           k = best; x = bx; z = bz;
           if (G.M[k] !== 1 && G.M[k] !== 2) break;      // aus der Schweiz hinaus
         }
       }
+      segs.sort((p, q) => p[0] - q[0]);
+      segs.forEach((q) => { pos.push(q[1], q[2], q[3], q[4], q[5], q[6]); col.push(q[7], q[8], q[9], q[7], q[8], q[9]); });
+      meltSteps = segs.map((q) => q[0]);
+      P[2].seeds = seeds;
       const aY = D.chArea(y), aT = D.chArea(1973);   // Gletscherfläche der Schweiz (GLAMOS)
       P[2].card = { kicker: `Meltwater sources, ${y}`, num: App.fmt(aY, 0), unit: "km² of ice",
         bar: aY / aT,
@@ -217,6 +262,7 @@ window.StackView = (function () {
       geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
       meltLines.geometry.dispose(); meltLines.geometry = geo;
+      if (meltT < 1) P[2].flow(meltT);
     };
 
     // ---------- 05 Ice volume (der Cube) ----------
@@ -234,8 +280,7 @@ window.StackView = (function () {
     const hw = W / 2, hd = DEP / 2, ink = C().ink, blue = C().blue;
     // Sockel-Platte + Glas
     const base = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, DEP), new THREE.MeshLambertMaterial({ color: 0xe4e6ea }));
-    base.position.y = -0.06; g.add(base);
-    g.add(Scene3D.glassBox(W, HV + 0.1, DEP, 0, 0.35, 0.08));
+    // ohne Sockel und ohne hellgraue Glas-Linien: nur das Eis
     // gleiche Eisfarbe wie der Cube auf der Cube-Seite
     const iceMat = new THREE.MeshStandardMaterial({ color: 0x7f95e3, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.9, emissive: 0x2e48cf, emissiveIntensity: 0.1 });
     const ice = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 1, DEP - 0.02), iceMat);
@@ -281,7 +326,7 @@ window.StackView = (function () {
       p.r.group.add(p.ring);
     });
     // Abstand: Volumen unten, darüber gleichmässig die Karten-Ebenen
-    const top0 = HV + 1.25;
+    const top0 = HV + 0.1 + GAP - 0.15;   // gleicher Abstand wie zwischen den anderen Ebenen
     plates.filter((p) => !p.isVol).forEach((p, i, arr) => { p.y = top0 + (arr.length - 1 - i) * GAP; p.r.group.position.y = p.y; });
     plates.find((p) => p.isVol).y = 0;
 
@@ -323,7 +368,7 @@ window.StackView = (function () {
       const w = stage.container.clientWidth, h = stage.container.clientHeight;
       const placed = [];
       pins.forEach((q) => {
-        q.p.set(map.r.lonToX(q.g.pinLon), map.r.heightAt(q.g.pinLon, q.g.pinLat) + map.y + 0.03, map.r.latToZ(q.g.pinLat)).applyMatrix4(root.matrixWorld).project(stage.camera);
+        q.p.set(map.r.lonToX(q.g.pinLon), map.r.heightAt(q.g.pinLon, q.g.pinLat) + 0.03, map.r.latToZ(q.g.pinLat)).applyMatrix4(map.r.group.matrixWorld).project(stage.camera);
         let sx = (q.p.x * 0.5 + 0.5) * w;
         const sy = (-q.p.y * 0.5 + 0.5) * h;
         // Pins, die fast auf dem gleichen Punkt stehen, leicht zur Seite schieben, damit jeder anklickbar bleibt
@@ -351,7 +396,11 @@ window.StackView = (function () {
     if (!stage.goal) stage.orbit.target.y = CAM.target[1] + (yTop - cornerTop0) * 0.5;
   }
 
+  let heavyDirty = false;
   function update(y) {
+    // beim Zeit-Scrollen in der Geschichte nur Karte und Eisblock neu, der Rest später
+    if (story.scrubbing()) { plates[0].r.setYear(y); vol.setYear(y); heavyDirty = true; if (glLabels) glLabels.refresh(); return; }
+    heavyDirty = false;
     plates.forEach((p) => p.update(y));
     if (focus >= 0) fillCard(focus);
     plates.forEach((p) => { p.el.querySelector(".sk-text").textContent = p.text(); p.el.querySelector(".sk-legend").innerHTML = typeof p.legend === "function" ? p.legend() : p.legend; });
@@ -378,7 +427,7 @@ window.StackView = (function () {
       // linkeste Ecke der Ebene auf dem Bildschirm
       let best = null;
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
-        v3.set(sx * p.r.W / 2, p.y + (p.isVol ? HV * 0.5 : 0), sz * p.r.DEP / 2).project(stage.camera);
+        v3.set(sx * p.r.W / 2, p.r.group.position.y + (p.isVol ? HV * 0.5 : 0), sz * p.r.DEP / 2).project(stage.camera);
         const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
         if (!best || x < best.x) best = { x, y };
       });
@@ -386,7 +435,7 @@ window.StackView = (function () {
       if (focus >= 0) { p.el.style.visibility = "hidden"; return; }   // hineingezoomt: Titel steht oben, Infos rechts
       p.el.style.visibility = "";
       // hineingezoomt: Beschriftung über der Ecke der Ebene, sonst untereinander
-      let top = focus >= 0 ? Math.max(190, best.y - lh - 24) : Math.max(best.y - 9, lastBottom + 6, 176)   // Titel auf Höhe der Ecke;
+      let top = focus >= 0 ? Math.max(190, best.y - lh - 24) : Math.max(best.y - 9, lastBottom + 6, 228)   // Titel auf Höhe der Ecke;
       p.el.style.transform = `translate(${colX}px, ${top}px)`;
       lastBottom = top + lh;
       const ly = top + 9;
@@ -405,6 +454,7 @@ window.StackView = (function () {
       m.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(m, stage.camera);
       for (let i = 0; i < plates.length; i++) {
+        if (!plates[i].r.group.visible || (plates[i].alpha ?? 1) < 0.5) continue;   // ausgeblendete Ebenen nicht treffen
         const hit = ray.intersectObject(plates[i].r.group, true)[0];
         if (hit) return { i, hit };
       }
@@ -425,6 +475,8 @@ window.StackView = (function () {
       if (stage.moved > 6) return;
       const p = pick(e);
       if (!p) return;
+
+      if (story.section() === 0) { story.go(1); return; }       // Vollbild: Klick öffnet den Block
       openPlate(p.i);
       if (focus !== p.i) return;
       if (plates[p.i].isVol) { Timeline.stop(); App.setYear(vol.yearAt(p.hit.point.y - plates[p.i].y)); }
@@ -482,6 +534,7 @@ window.StackView = (function () {
 
   function focusPlate(i) {
     focus = i;
+    plates.forEach((p) => { p.alpha = -1; });   // Deckkraft danach neu setzen
     plates.forEach((p, j) => { p.r.group.visible = !(i >= 0 && j !== i); p.el.classList.toggle("dim", i >= 0 && j !== i); });
     stage.interactive = i >= 0;            // nur auf einer einzelnen Ebene mit der Maus drehbar
     cornerLines.visible = i < 0;
@@ -496,6 +549,7 @@ window.StackView = (function () {
       App.$("view-title").textContent = plates[i].title;
       App.$("view-lede").textContent = plates[i].text();
     } else if (App.state.mode === "overview") {
+      App.$("crumbs").innerHTML = `<li aria-current="page">Overview</li>`;
       App.$("view-title").innerHTML = `Switzerland’s ice <span class="rotator" aria-live="polite"><span class="rot-word">is melting.</span></span>`;
       App.$("view-lede").textContent = "";
     }
@@ -505,8 +559,7 @@ window.StackView = (function () {
       stage.orbit.minR = 12; stage.orbit.maxR = 40; stage.orbit.minPhi = 0.05; stage.orbit.maxPhi = 1.45;
       stage.flyTo({ theta: 0, phi: 0.58, radius: 27, target: [0, yy, 0], shift: 0 });   // Norden oben, mittig
     } else {
-      stage.orbit.minR = 26; stage.orbit.maxR = CAM.radius; stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
-      stage.flyTo({ phi: CAM.phi, radius: CAM.radius, target: CAM.target, shift: CAM.shift });
+      stage.goal = null;     // zurück: die Scroll-Geschichte führt die Kamera wieder weich
     }
   }
 
@@ -518,18 +571,238 @@ window.StackView = (function () {
     if (on) { stage.resize(); }
   }
 
+  // =================== Overview als Abfolge von Abschnitten ===================
+  // 0  Vollbild: der geschlossene Block füllt die ganze Fläche (wie ein Titelbild)
+  // 1  Überblick: der Block öffnet sich, die Ebenen schweben leicht schräg auseinander
+  // 2–6 eine Ebene nach der anderen, von links bis rechts; ihre Animation startet man mit „Play“
+  // Ein Scroll-Schritt = ein Abschnitt. Nach der letzten Ebene geht es zurück zum Überblick.
+  const story = (function () {
+    const LAST = 6, DUR = [8, 7, 6, 7, 8];          // Dauer der Animation pro Ebene (s)
+    let cur = 0, prev = 0, tr = 1, lock = 0, el, hint, bar, playBtn, backBtn2, time = 0;
+    let anim = { i: -1, t: 1, run: false };          // Animation der aktuellen Ebene: t 0 … 1
+    const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    const clamp = (x) => Math.max(0, Math.min(1, x));
+    const fit = (wHalf, ext, phi, fill) => {      // Abstand, damit Breite (und Höhe) passen
+      const w = stage.w || 1200, h = stage.h || 800, vf = stage.camera.fov * Math.PI / 360, half = Math.atan(Math.tan(vf) * (w / h));
+      return Math.max(wHalf / Math.tan(half) / fill, (ext / 2) / Math.tan(vf) / 0.8);
+    };
+    // Kamera je Abschnitt
+    function cam(sec) {
+      const W = plates[0].r.W, DEP = plates[0].r.DEP;
+      if (sec === 0) {                               // Vollbild: der ganze Block, von Rand zu Rand
+        const th = 0.62, phi = 1.02, topY = heroY(0) + 0.3;
+        const wHalf = (W * Math.cos(th) + DEP * Math.sin(th)) / 2;          // gedrehter Block auf dem Bildschirm
+        const ext = topY * Math.sin(phi) + (W * Math.sin(th) + DEP * Math.cos(th)) * Math.cos(phi);
+        return { theta: th, phi, radius: fit(wHalf, ext, phi, 0.97), ty: topY * 0.42, shift: 0 };
+      }
+      if (sec === 1) return { theta: CAM.theta, phi: CAM.phi, radius: CAM.radius, ty: CAM.target[1] + 0.8, shift: CAM.shift };
+      const p = plates[sec - 2], phi = p.isVol ? 0.9 : 0.62;
+      const ext = p.r.DEP * Math.cos(phi) + (p.isVol ? HV * Math.sin(phi) : 0.3);
+      const R = fit(p.r.W / 2 + p.r.DEP / 2 * Math.sin(phi) * 0.45, ext, phi, 1) * (p.isVol ? 1.3 : 1);
+      const y = p.isVol ? p.y + HV * 0.5 : p.y;
+      return { theta: 0, phi, radius: R, ty: y - (p.isVol ? 0.55 : 0.2) - p.r.DEP * 0.06, shift: 0 };
+    }
+    // geschlossener Block: Ebenen dicht aufeinander über dem Eisblock
+    const heroY = (j) => { const flat = plates.length - 1; return HV + 0.25 + (flat - 1 - j) * 0.42; };
+    const TILT = [[0.05, -0.03], [-0.04, 0.035], [0.045, 0.02], [-0.035, -0.04], [0, 0]];
+    // Lage jeder Ebene je Abschnitt: Höhe, Neigung, Deckkraft
+    function pose(sec, j) {
+      const p = plates[j];
+      if (sec === 0) return { y: p.isVol ? 0 : heroY(j), rx: 0, rz: 0, a: 1, bob: 0 };
+      const base = { y: p.y, rx: 0, rz: 0, a: 1, bob: 0 };   // gerade, gleichmässige Abstände wie früher
+      if (sec === 1) return base;
+      const k = sec - 2;
+      if (j < k) return { ...base, y: base.y + 5, a: 0, bob: 0 };
+      if (j === k) return { y: p.y, rx: 0, rz: 0, a: 1, bob: 0 };
+      return { ...base, y: base.y - 0.6, a: 0.05, bob: 0 };
+    }
+    const mixN = (a, b, k) => a + (b - a) * k;
+    function setAlpha(p, a) {
+      p.r.group.visible = a > 0.01;
+      p.r.group.traverse((o) => {
+        const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        mats.forEach((m) => {
+          if (m.userData.op0 == null) { m.userData.op0 = m.opacity; m.userData.tr0 = m.transparent; m.userData.dw0 = m.depthWrite; }
+          const want = a < 0.999;
+          if (m.transparent !== (want || m.userData.tr0)) { m.transparent = want || m.userData.tr0; m.needsUpdate = true; }
+          m.opacity = m.userData.op0 * a; m.depthWrite = want ? false : m.userData.dw0;
+        });
+      });
+    }
+    const TEXT = [
+      { t: "Map", s: () => `Glacier ice across Switzerland. Press play and watch it shrink from 1970 to today.`,
+        live: (r) => `<b>${r.year}</b> · ${App.fmt(D.chArea(r.year), 0)} km² of ice`, cta: "Click the map to explore it" },
+      { t: "Sun and shade", s: () => `One summer day on the glaciers. Press play: the sun moves from east to west, and the ice lasts longest where it stays in the shade.`,
+        live: (r) => r.clock ? `<b>${r.clock}</b> · ${r.dark}% of the ice in the shade` : `Sun from the south, at noon`, cta: "Click the layer to look closer" },
+      { t: "Meltwater", s: () => `From every patch of ice the water finds the steepest way down into the valleys and rivers. Press play to follow it.`,
+        live: (r) => `<b>${Math.round(r.tt * 100)}%</b> of the way downhill`, cta: "Click the layer to look closer" },
+      { t: "Vanished glaciers", s: () => `In 1973 there were ${plates[3].nAll} glaciers. By 2016, ${plates[3].nGone} of them were gone. Press play: the small ones go first.`,
+        live: (r) => `<b>${r.gone}</b> of ${plates[3].nGone} glaciers gone`, cta: "Click the layer to look closer" },
+      { t: "Ice volume", s: () => `All the ice in one block. Press play and watch it melt from 1970 to today.`,
+        live: (r) => `<b>${r.year}</b> · ${App.fmt(D.vol(r.year))} km³ · ${App.fmt(D.vol(r.year) / D.V0 * 100, 0)}% of 1970`, cta: "Click the block to open the cube" }
+    ];
+    let lastYear = null, lastDay = -1, lastFlow = -1, lastFade = -1, darkNow = 0, goneNow = 0, clock = "";
+    // Animation einer Ebene auf Stand tt zeichnen
+    function draw(i, tt) {
+      const r = { tt, year: App.state.year, clock: "", dark: darkNow, gone: goneNow };
+      if ((i === 0 || i === 4) && (anim.run || tt < 1)) {
+        const y = Math.round(D.FIRST + tt * (D.LAST - D.FIRST));
+        if (y !== lastYear) { lastYear = y; App.setYear(y); }
+        r.year = y;
+      }
+      if (i === 1) {
+        if (tt >= 1 && !anim.run) { if (lastDay !== -1) { lastDay = -1; plates[0].update(App.state.year); } }
+        else { const a = Math.round(tt * 60) / 60; if (a !== lastDay) { lastDay = a; darkNow = plates[1].day(a); }
+          const hh = 6 + a * 12; clock = `${String(Math.floor(hh)).padStart(2, "0")}:${String(Math.round((hh % 1) * 60)).padStart(2, "0")}`; r.clock = clock; r.dark = darkNow; }
+      }
+      if (i === 2 && Math.abs(tt - lastFlow) > 0.002) { lastFlow = tt; plates[2].flow(Math.max(0.02, tt)); }
+      if (i === 3 && Math.abs(tt - lastFade) > 0.002) { lastFade = tt; goneNow = plates[3].fade(tt); r.gone = goneNow; }
+      return r;
+    }
+    // alles in den Ruhezustand (heute, ganz fertig)
+    function settle() {
+      if (lastDay !== -1) { lastDay = -1; plates[0].update(App.state.year); }
+      if (lastFlow !== -1) { lastFlow = -1; plates[2].flow(1); }
+      if (lastFade !== -1) { lastFade = -1; goneNow = plates[3].fade(1); }
+      if (lastYear != null) { lastYear = null; if (App.state.year !== D.LAST) App.setYear(D.LAST); }
+      if (heavyDirty) update(App.state.year);
+    }
+    function go(sec) {
+      sec = Math.max(0, Math.min(LAST, sec));
+      if (sec === cur) return;
+      anim = { i: -1, t: 1, run: false }; settle();
+      prev = cur; cur = sec; tr = 0; lock = 0.85;
+      if (sec >= 2) { anim = { i: sec - 2, t: 1, run: false, played: false }; goneNow = plates[3].nGone; }
+      fillText();
+    }
+    function fillText() {
+      const i = cur - 2;
+      if (i < 0) return;
+      const T = TEXT[i];
+      el.querySelector(".st-num").textContent = plates[i].num;
+      el.querySelector(".st-title").textContent = T.t;
+      el.querySelector(".st-text").textContent = T.s();
+      el.querySelector(".st-cta").textContent = T.cta;
+      el.querySelector(".st-legend").innerHTML = typeof plates[i].legend === "function" ? plates[i].legend() : plates[i].legend;
+      el.querySelector(".st-next").textContent = cur === LAST ? "Scroll on to go back to the overview" : `Scroll on: ${TEXT[i + 1].t}`;
+    }
+    function togglePlay() {
+      if (anim.i < 0) return;
+      if (anim.run) { anim.run = false; }
+      else { if (anim.t >= 1) anim.t = 0; anim.run = true; Timeline.stop(); }
+    }
+    function frame(dt) {
+      time += dt;
+      tr = Math.min(1, tr + dt / 1.25); lock = Math.max(0, lock - dt);
+      const k = ease(tr);
+      // Kamera
+      if (focus < 0 && !stage.goal && !stage.dragging) {
+        const A = cam(prev), B = cam(cur), o = stage.orbit;
+        // vom Ende zurück zum Überblick: kein Umweg über die anderen Ebenen
+        o.minR = 1; o.maxR = 200; o.minPhi = 0.05; o.maxPhi = 1.45;
+        const c = { theta: mixN(A.theta, B.theta, k), phi: mixN(A.phi, B.phi, k), radius: mixN(A.radius, B.radius, k), ty: mixN(A.ty, B.ty, k), shift: mixN(A.shift, B.shift, k) };
+        const q = 1 - Math.pow(0.002, Math.min(0.1, dt));
+        o.theta += (c.theta - o.theta) * q; o.phi += (c.phi - o.phi) * q; o.radius += (c.radius - o.radius) * q;
+        o.target.x += -o.target.x * q; o.target.y += (c.ty - o.target.y) * q; o.target.z += -o.target.z * q;
+        const sh = stage.shift + (c.shift - stage.shift) * q;
+        if (Math.abs(stage.shift - sh) > 1e-5) { stage.shift = sh; stage.applyShift(); }
+      }
+      // Ebenen: Lage weich von Abschnitt zu Abschnitt, im Überblick leicht schwebend
+      if (focus < 0) plates.forEach((p, j) => {
+        const A = pose(prev, j), B = pose(cur, j);
+        const bob = mixN(A.bob, B.bob, k) * Math.sin(time * 0.8 + j * 1.3) * 0.12;
+        const hover = cur === 1 && j === hoverPlate && !p.isVol ? 0.4 : 0;
+        p.lift = (p.lift || 0) + (hover - (p.lift || 0)) * (1 - Math.pow(0.001, Math.min(0.1, dt)));
+        const g = p.r.group;
+        g.position.y = mixN(A.y, B.y, k) + bob + p.lift;
+        g.rotation.x = mixN(A.rx, B.rx, k); g.rotation.z = mixN(A.rz, B.rz, k);
+        const a = mixN(A.a, B.a, k);
+        if (Math.abs((p.alpha ?? 1) - a) > 0.003) { p.alpha = a; setAlpha(p, a); }
+      });
+      cornerLines.visible = false;
+      // was wo zu sehen ist
+      const w = (sec) => (prev === sec ? 1 - k : 0) + (cur === sec ? k : 0);
+      const ovA = w(1), heroA = w(0);
+      labels.style.opacity = ovA; labels.style.pointerEvents = ovA > 0.5 ? "" : "none";
+      const pinA = Math.max(heroA, ovA, w(2));
+      App.$("stack-glabels").style.opacity = pinA; App.$("stack-glabels").style.pointerEvents = pinA > 0.5 ? "" : "none";
+      const inLayer = cur >= 2;
+      App.$("page-home").classList.toggle("story-on", inLayer);
+      App.$("page-home").classList.toggle("hero-on", cur === 0);
+      document.body.classList.toggle("story-on", inLayer && focus < 0 && App.state.mode === "overview");
+      if (focus >= 0) { el.classList.remove("on"); bar.classList.remove("on"); hint.style.opacity = 0; return; }
+      // Animation der aktuellen Ebene (nur mit Play)
+      if (inLayer) {
+        const i = cur - 2;
+        if (anim.run) { anim.t = Math.min(1, anim.t + dt / DUR[i]); if (anim.t >= 1) { anim.run = false; anim.played = true; } }
+        const r = draw(i, anim.t);
+        if (i === 3 && anim.t >= 1 && !anim.run) r.gone = plates[3].nGone;
+        el.querySelector(".st-live").innerHTML = TEXT[i].live(r);
+        el.querySelector(".st-bar i").style.width = (anim.t * 100).toFixed(1) + "%";
+        playBtn.textContent = anim.run ? "Pause" : anim.t > 0 && anim.t < 1 ? "Play" : anim.played ? "Replay" : "Play";
+        playBtn.classList.toggle("is-playing", anim.run);
+      }
+      el.classList.toggle("on", inLayer && tr > 0.45);
+      backBtn2.hidden = cur !== LAST;
+      bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.s === cur));
+      bar.classList.toggle("on", cur >= 1);
+      hint.style.opacity = cur === 0 ? (tr > 0.6 ? 1 : 0) : 0;
+      hint.querySelector("span").textContent = "Scroll to open the block";
+    }
+    function step(dir) {
+      if (lock > 0) return;
+      if (dir > 0) go(cur === LAST ? 1 : cur + 1);     // nach der letzten Ebene: zurück zum Überblick
+      else go(cur - 1);
+    }
+    function init() {
+      el = App.$("ov-story"); hint = App.$("ov-hint"); bar = App.$("ov-dots");
+      playBtn = el.querySelector(".st-play"); backBtn2 = el.querySelector(".st-back");
+      playBtn.addEventListener("click", togglePlay);
+      backBtn2.addEventListener("click", () => go(1));
+      bar.innerHTML = `<button type="button" data-s="1" class="dot-ov">Overview</button>` + ["01", "02", "03", "04", "05"].map((n, i) => `<button type="button" data-s="${i + 2}">${n}</button>`).join("");
+      bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(+b.dataset.s); });
+      hint.addEventListener("click", () => go(1));
+      const on = () => App.state.mode === "overview" && focus < 0;
+      let acc = 0, accT = 0;
+      window.addEventListener("wheel", (e) => {
+        if (!on() || e.clientX > App.$("stack").getBoundingClientRect().right) return;
+        e.preventDefault();
+        const now = performance.now();
+        if (now - accT > 220) acc = 0;
+        accT = now; acc += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+        if (Math.abs(acc) > 40) { step(Math.sign(acc)); acc = 0; }
+      }, { passive: false });
+      let ty = null;
+      window.addEventListener("touchstart", (e) => { ty = e.touches[0].clientY; }, { passive: true });
+      window.addEventListener("touchend", (e) => { if (!on() || ty == null) return; const d = ty - e.changedTouches[0].clientY; if (Math.abs(d) > 40) step(Math.sign(d)); ty = null; }, { passive: true });
+      document.addEventListener("keydown", (e) => {
+        if (!on() || e.target.closest("input, button")) return;
+        if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); lock = 0; step(1); }
+        if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); lock = 0; step(-1); }
+        if (e.key === " " && cur >= 2) { e.preventDefault(); togglePlay(); }
+        if (e.key === "Home") go(0);
+      });
+    }
+    return { init, frame, go, scrubbing: () => cur === 2 || cur === 6, active: () => cur >= 2, section: () => cur };
+  })();
+
   function init() {
     const box = App.$("stack-stage");
     labels = App.$("stack-labels");
     backBtn = App.$("stack-back");
     backBtn.addEventListener("click", () => focusPlate(-1));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && focus >= 0 && App.state.mode === "overview") focusPlate(-1); });
-    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, zoomable: true, minR: 26, maxR: CAM.radius, near: 2, far: 120 });
+    stage = Scene3D.createStage(box, { fov: 17, ...CAM, interactive: false, zoomable: false, minR: 1, maxR: 200, near: 1, far: 160 });
     stage.orbit.minPhi = 0.7; stage.orbit.maxPhi = 1.3;
     root = new THREE.Group(); stage.scene.add(root);
     // dreht sich langsam von allein; nicht zoom- oder ziehbar, nur anklickbar
-    stage.onFrame = (dt) => { if (built) { if (focus < 0) applySpread(); /* steht still, dreht sich nicht mehr */ placeLabels(); glLabels.place(); } };
+    stage.onFrame = (dt) => {
+      if (!built) return;
+      story.frame(dt || 0.016);
+      placeLabels(); glLabels.place();
+    };
     bindPointer();
+    story.init();
     App.onChange((s, what) => {
       if (what === "route") onRoute(s);
       else if (what === "year" && built) update(s.year);

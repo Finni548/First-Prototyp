@@ -672,3 +672,60 @@ body:has(.state-cube) .timeline .pin-bar[hidden] { display: flex; visibility: hi
 .ex-labels.compact .ex-txt i { display: none; }
 /* Gletscher-Seite: "Clear layers" rechts neben dem Umschalter, gleiche Zeile */
 .view-head .view-toggle:not([hidden]) + .pin-bar { display: inline-flex; margin: 0 0 0 20px; vertical-align: top; }
+/* Overview: der Block füllt die ganze Seite links der Timeline (auch hinter dem Kopf) */
+.state-overview .stack { position: fixed; top: 0; left: 0; right: var(--tl-w); bottom: 0; }
+.state-overview .site-header { background: transparent; position: relative; z-index: 20; }
+.state-overview .site-header .search { background: var(--paper); }
+/* ===== Overview als Scroll-Geschichte ===== */
+.state-overview .stack { overscroll-behavior: none; }
+/* Text zur aktuellen Ebene: links unten */
+.ov-story { position: absolute; left: var(--pad); bottom: 48px; width: 340px; z-index: 6; pointer-events: none;
+  opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+.ov-story.on { opacity: 1; transform: none; }
+.ov-story p { margin: 0; }
+.ov-story .st-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+.ov-story .st-num { font-size: var(--fs-xs); color: var(--ink-2); }
+.ov-story .st-title { font-size: var(--fs-l); font-weight: 400; line-height: 1.1; color: var(--ink); }
+.ov-story .st-text { font-size: var(--fs-s); line-height: 1.5; color: var(--ink); }
+.ov-story .st-live { margin-top: 14px; font-size: var(--fs-s); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ov-story .st-live b { color: var(--blue); font-weight: 600; }
+.ov-story .st-bar { display: block; height: 2px; background: var(--rule); margin: 10px 0 12px; }
+.ov-story .st-bar i { display: block; height: 100%; width: 0; background: var(--blue); }
+.ov-story .st-legend { font-size: var(--fs-xs); color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ov-story .st-cta { margin-top: 12px; font-size: var(--fs-xs); color: var(--blue); }
+/* Fortschritt: fünf Nummern rechts am Rand der Bühne */
+.ov-dots { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); z-index: 6; display: flex; flex-direction: column; gap: 6px;
+  opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.ov-dots.on { opacity: 1; pointer-events: auto; }
+.ov-dots button { font: inherit; font-size: var(--fs-xs); color: var(--ink-2); background: none; border: 1px solid transparent; width: 30px; height: 26px; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
+.ov-dots button:hover { color: var(--blue); }
+.ov-dots button.on { color: var(--ink); border-color: var(--ink); }
+/* Hinweis unten: weiterscrollen */
+.ov-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 6; font: inherit; font-size: var(--fs-xs); color: var(--ink-2);
+  background: none; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: opacity .3s ease; }
+.ov-hint i { width: 1px; height: 28px; background: linear-gradient(var(--ink-2) 50%, transparent 50%); background-size: 1px 56px; animation: ov-drip 1.6s linear infinite; }
+@keyframes ov-drip { from { background-position: 0 -28px; } to { background-position: 0 28px; } }
+@media (prefers-reduced-motion: reduce) { .ov-hint i { animation: none; background: var(--ink-2); } }
+.page-home #view-title { transition: opacity .4s ease; }
+.page-home.story-on:not(.layer-focus) #view-title { opacity: 0; }   /* während der Geschichte: der Titel der Ebene steht links unten */
+/* Geschichte: Haupt-Infos rechts unten treten zurück, der Text links bekommt einen ruhigen Grund */
+#info-card { transition: opacity .4s ease; }
+body.story-on #info-card { opacity: 0; pointer-events: none; }
+.ov-story { padding: 20px 22px 18px; margin-left: -22px; background: rgba(233,234,236,.9); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.page-home .home-text { transition: opacity .4s ease; }
+body.story-on .page-home .home-text { opacity: 0; pointer-events: none; }
+/* ===== Overview: Vollbild → Überblick → Ebenen ===== */
+.ov-story .st-ctrl { display: flex; align-items: center; gap: 14px; margin: 14px 0 12px; pointer-events: auto; }
+.ov-story .st-ctrl .st-bar { flex: 1; margin: 0; }
+.ov-story .st-play { font: inherit; font-size: var(--fs-xs); padding: 6px 14px; border: 1px solid var(--ink); border-radius: 0; background: var(--ink); color: var(--paper); cursor: pointer; min-width: 74px; transition: background .2s ease, color .2s ease; }
+.ov-story .st-play:hover, .ov-story .st-play.is-playing { background: transparent; color: var(--ink); }
+.ov-story .st-play:focus-visible, .ov-story .st-back:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ov-story .st-next { margin-top: 10px; font-size: var(--fs-xs); color: var(--ink-2); }
+.ov-story .st-back { pointer-events: auto; margin-top: 12px; font: inherit; font-size: var(--fs-xs); padding: 6px 12px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.ov-story .st-back:hover { color: var(--blue); border-color: var(--blue); }
+.ov-story .st-back[hidden] { display: none; }
+.ov-dots .dot-ov { width: auto; padding: 0 8px; margin-bottom: 6px; }
+/* Vollbild: nur Titel und Hinweis über dem Block */
+.page-home.hero-on .home-text { opacity: 0; pointer-events: none; }
+.page-home .home-text { transition: opacity .5s ease; }
+.ov-dots { top: 170px; transform: none; }
