@@ -729,3 +729,5 @@ body.story-on .page-home .home-text { opacity: 0; pointer-events: none; }
 .page-home.hero-on .home-text { opacity: 0; pointer-events: none; }
 .page-home .home-text { transition: opacity .5s ease; }
 .ov-dots { top: 170px; transform: none; }
+/* Textfeld der Ebene rechts unten (wie die anderen Infos) */
+.ov-story { left: auto; right: 28px; margin-left: 0; }
