@@ -64,7 +64,7 @@ window.Home = (function () {
     ALL.forEach((m) => page.classList.toggle("state-" + m, m === mode));
     head(s);
     // im Cube-Modus läuft die Zeitleiste von selbst
-    if (mode === "cube" && lastMode !== "cube") Timeline.play({ loop: true, fromStart: lastMode === "overview" });
+    // keine Animation startet von selbst: abspielen nur über ▶ in der Timeline
     if (mode !== "cube" && lastMode === "cube") Timeline.stop();
     lastMode = mode;
   }

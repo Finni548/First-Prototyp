@@ -36,7 +36,7 @@ window.Probe = (function () {
 
   function drawCore() {
     if (!core) return;
-    const box = App.$("pr-core").getBoundingClientRect();
+    const box = App.$("pr-svg").getBoundingClientRect();
     const W = box.width, H = box.height; if (!W) return;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = "";
     const defs = el("defs", {}, svg);
@@ -61,123 +61,157 @@ window.Probe = (function () {
     const ANG = 9, svgRoot = svg;
 
     const m = model();
-    const cx = W * 0.34, rw = Math.min(62, W * 0.2), ry = rw * 0.3;
-    const y0 = 56, y1 = H - 50;
-    svg = el("g", { transform: `rotate(${ANG} ${cx} ${(y0 + y1) / 2})` }, svgRoot);
+    const ANGR = ANG * Math.PI / 180;
+    // Komposition wie ein Rosetta-Bild: Kern in der Mitte, vier Ausschnitte mit Linien zu Detailfenstern
+    const cx = W * 0.5, rw = Math.max(30, Math.min(48, W * 0.035)), ry = rw * 0.3;
+    const y0 = 40, y1 = H - 40, cyM = (y0 + y1) / 2;
+    svg = el("g", { transform: `rotate(${ANG} ${cx} ${cyM})` }, svgRoot);
     const Y = (d) => y0 + (y1 - y0) * d / m.length;
+    const rot = (x, y) => { const dx = x - cx, dy = y - cyM; return [cx + dx * Math.cos(ANGR) - dy * Math.sin(ANGR), cyM + dx * Math.sin(ANGR) + dy * Math.cos(ANGR)]; };
 
     // Tiefen-Achse
     const ax = el("g", { class: "pr-axis" }, svg);
-    const step = m.length > 100 ? 25 : m.length > 40 ? 10 : 5;
+    const step = m.length > 300 ? 100 : m.length > 100 ? 50 : m.length > 40 ? 10 : 5;
     for (let d = 0; d <= m.length; d += step) {
-      el("line", { x1: cx - rw - 26, x2: cx - rw - 18, y1: Y(d), y2: Y(d) }, ax);
-      el("text", { x: cx - rw - 30, y: Y(d) + 3.5, "text-anchor": "end" }, ax).textContent = d + " m";
+      el("line", { x1: cx - rw - 22, x2: cx - rw - 15, y1: Y(d), y2: Y(d) }, ax);
+      el("text", { x: cx - rw - 26, y: Y(d) + 3.5, "text-anchor": "end" }, ax).textContent = d + " m";
     }
-    el("line", { x1: cx - rw - 18, x2: cx - rw - 18, y1: y0, y2: y1 }, ax);
+    el("line", { x1: cx - rw - 15, x2: cx - rw - 15, y1: y0, y2: y1 }, ax);
+    if (core.real ? core.toBedrock : true) el("rect", { x: cx - rw - 10, y: y1 + ry, width: rw * 2 + 20, height: 24, fill: "url(#pr-rock)" }, svg);
 
-    // Fels unter dem Kern
-    if (core.real ? core.toBedrock : true) el("rect", { x: cx - rw - 10, y: y1 + ry, width: rw * 2 + 20, height: 30, fill: "url(#pr-rock)" }, svg);
-
-    // Körper
+    // Körper des Kerns
     el("path", { class: "pr-body", d: `M${cx - rw},${y0} L${cx - rw},${y1} A${rw},${ry} 0 0 0 ${cx + rw},${y1} L${cx + rw},${y0}`, fill: "url(#pr-body)" }, svg);
     el("ellipse", { class: "pr-bottom", cx, cy: y1, rx: rw, ry }, svg);
     const clip = el("clipPath", { id: "pr-clip" }, defs);
     el("path", { d: `M${cx - rw},${y0} L${cx - rw},${y1} A${rw},${ry} 0 0 0 ${cx + rw},${y1} L${cx + rw},${y0} A${rw},${ry} 0 0 0 ${cx - rw},${y0}` }, clip);
     const inner = el("g", { "clip-path": "url(#pr-clip)" }, svg);
-    const yr0 = App.state.year, depthAt = (y) => (m.depthOf ? m.depthOf(y) : null);
-    // weiche, unscharfe Schichten im Eis (immer sichtbar)
     const softG = el("g", { filter: "url(#pr-soft)" }, inner);
     for (let n = 0, d = 0; d < m.length; n++) {
       const h = (y1 - y0) * (0.02 + hash(n + 40) * 0.055);
-      const yy = Y(d);
-      el("rect", { x: cx - rw, y: yy, width: rw * 2, height: h * 0.55, fill: hash(n + 90) > 0.45 ? "#ffffff" : "#7f95e3", opacity: (0.12 + hash(n + 17) * 0.35).toFixed(2) }, softG);
+      el("rect", { x: cx - rw, y: Y(d), width: rw * 2, height: h * 0.55, fill: hash(n + 90) > 0.45 ? "#ffffff" : "#7f95e3", opacity: (0.12 + hash(n + 17) * 0.35).toFixed(2) }, softG);
       d += (h / (y1 - y0)) * m.length;
     }
     el("rect", { x: cx - rw, y: y0 - ry, width: rw * 2, height: y1 - y0 + 2 * ry, filter: "url(#pr-frost)", opacity: 0.8 }, inner);
-    // Jahre im Kern (für Bänder, Isotope, Blasen): von der Oberfläche bis zur Tiefe, für die wir Jahre kennen
-    const yrs = []; for (let y = m.topYear; y >= 1900; y--) { const d = depthAt(y); if (d == null || d > m.length) break; yrs.push([y, d]); }
-    const lastD = yrs.length ? yrs[yrs.length - 1][1] : 0;
 
-    if (lens === "layers") {
-      // Jahresbänder: dunkel = Sommer, hell = Winter; tiefer verschwimmen sie
-      for (let n = 0; n < yrs.length - 1; n++) {
-        const [y, d] = yrs[n], dn = yrs[n + 1][1], t = Y(d), b = Y(dn), h = b - t;
-        const s = 0.35 + hash(y) * 0.3, blur = Math.min(1, d / m.length * 1.6);
-        el("rect", { x: cx - rw, y: t + h * (1 - s), width: rw * 2, height: h * s, fill: "#7f95e3", opacity: (0.32 - blur * 0.24).toFixed(2), filter: "url(#pr-soft)" }, inner);
-      }
-      // darunter: Schichten nicht mehr sichtbar, nur noch chemisch messbar
-      if (lastD < m.length) el("rect", { x: cx - rw, y: Y(lastD), width: rw * 2, height: Y(m.length) - Y(lastD) + ry, fill: "url(#pr-fade)" }, inner);
-      const fade = el("linearGradient", { id: "pr-fade", x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
-      el("stop", { offset: 0, "stop-color": "#c8d3f4", "stop-opacity": 0.35 }, fade); el("stop", { offset: 1, "stop-color": "#c8d3f4", "stop-opacity": 0.08 }, fade);
-    }
-    if (lens === "bubbles") {
-      const firn = Math.min(m.length * 0.25, 20);
-      for (let n = 0; n < 260; n++) {
-        const d = firn + hash(n + 3) * (m.length - firn), xx = cx - rw + 6 + hash(n + 11) * (rw * 2 - 12);
-        const r = 1.1 + (1 - d / m.length) * 2.2 * hash(n + 7);
-        el("circle", { cx: xx, cy: Y(d), r: r.toFixed(2), fill: "none", stroke: "#2e48cf", "stroke-opacity": 0.55, "stroke-width": 0.8 }, inner);
-      }
-      el("rect", { x: cx - rw, y: y0, width: rw * 2, height: Y(firn) - y0, fill: "#ffffff", opacity: 0.55 }, inner);
-      el("line", { class: "pr-lead", x1: cx - rw, x2: cx + rw + 30, y1: Y(firn), y2: Y(firn) }, svg);
-      el("text", { class: "pr-yl dim", x: cx + rw + 34, y: Y(firn) + 4 }, svg).textContent = `Firn, ${Math.round(firn)} m: air sealed below`;
-    }
-    if (lens === "isotopes") {
-      // schematische ¹⁸O-Kurve neben dem Kern: wärmer = mehr ¹⁸O (nach rechts)
-      const x0 = cx + rw + 175, xw = Math.max(50, Math.min(110, W - x0 - 20));
-      el("line", { class: "pr-lead", x1: x0, x2: x0, y1: y0, y2: Y(lastD || m.length) }, svg);
-      el("text", { class: "pr-yl dim", x: x0 - 6, y: y0 - 12 }, svg).textContent = "colder";
-      el("text", { class: "pr-yl dim", x: x0 + xw - 24, y: y0 - 12 }, svg).textContent = "warmer";
-      const pts = yrs.map(([y, d]) => {
-        const v = 0.25 + (y - 1900) / 140 * 0.5 + (D.hotSummers[y] ? 0.18 : 0) + (hash(y + 5) - 0.5) * 0.22;
-        return `${(x0 + Math.max(0, Math.min(1, v)) * xw).toFixed(1)},${Y(d).toFixed(1)}`;
-      });
-      if (pts.length > 1) el("polyline", { points: pts.join(" "), fill: "none", stroke: "#2e48cf", "stroke-width": 1.4 }, svg);
-      el("text", { class: "pr-yl dim", x: x0, y: Y(lastD || m.length) + 18 }, svg).textContent = "δ¹⁸O, schematic";
-      // Eis leicht nach Temperatur einfärben
-      yrs.forEach(([y, d], n) => { if (n < yrs.length - 1 && D.hotSummers[y]) el("rect", { x: cx - rw, y: Y(d), width: rw * 2, height: Math.max(1.5, Y(yrs[n + 1][1]) - Y(d)), fill: "#2e48cf", opacity: 0.35 }, inner); });
-    }
-    if (lens === "events") {
-      let lastLy = -1e9;
-      EVENTS.forEach(([y, txt]) => {
-        const d = depthAt(y); if (d == null || d > m.length || y > m.topYear) return;
-        const cy = Y(d);
-        el("rect", { x: cx - rw, y: cy - 1.5, width: rw * 2, height: 3, fill: txt.startsWith("Fallout") ? "#2a2f37" : txt.startsWith("Ash") ? "#5a5f68" : "#c9a36a", opacity: 0.85 }, inner);
-        const ly = Math.max(cy, lastLy + 18); lastLy = ly;
-        el("line", { class: "pr-lead on", x1: cx + rw, y1: cy, x2: cx + rw + 30, y2: ly }, svg);
-        el("text", { class: "pr-yl", x: cx + rw + 34, y: ly + 4 }, svg).textContent = `${y}, ${txt}`;
-      });
-    }
-
-    // Jahres-Ringe
-    const yr = App.state.year;
-    const ringYears = (lens === "events" ? [yr] : [...new Set([1970, 1985, 2000, 2015, yr])]).filter((y) => y <= m.topYear).sort((a, b) => b - a);
-    const schematic = !core.real || !!core.schematicLayers;
-    let lastLy = -1e9;
-    ringYears.forEach((y) => {
+    // Jahre im Kern (Tiefe je Jahr); wenn unbekannt: gleichmässig verteilt
+    const depthAt = (y) => {
       const d = m.depthOf ? m.depthOf(y) : null;
-      if (d == null || d < 0 || d > m.length) return;
-      const cy = Y(d), on = y === yr;
-      el("ellipse", { class: "pr-ring" + (on ? " on" : "") + (schematic ? " schem" : ""), cx, cy, rx: rw, ry, fill: on ? "url(#pr-hatch)" : "none", filter: on ? "url(#pr-glow)" : null }, svg);
-      const ly = Math.max(cy, lastLy + 18); lastLy = ly;
-      el("line", { class: "pr-lead" + (on ? " on" : ""), x1: cx + rw, y1: cy, x2: cx + rw + 30, y2: ly }, svg);
-      el("text", { class: "pr-yl" + (on ? " on" : ""), x: cx + rw + 34, y: ly + 4 }, svg).textContent = `${y}, ${Math.round(d)} m`;
+      if (d != null) return d;
+      const span = core.real ? Math.max(30, m.topYear - 1900) : 56;
+      return y > m.topYear ? null : (m.topYear - y) / span * m.length * 0.9;
+    };
+    const yrs = []; for (let y = m.topYear; y >= 1900; y--) { const d = depthAt(y); if (d == null || d > m.length) break; yrs.push([y, d]); }
+    const yearAtD = (d) => { let best = yrs[0] ? yrs[0][0] : m.topYear, bd = 1e9; yrs.forEach(([y, dd]) => { const q = Math.abs(dd - d); if (q < bd) { bd = q; best = y; } }); return best; };
+    const fmtM = (v) => v >= 10 ? Math.round(v) + " m" : v.toFixed(1) + " m";
+
+    // Ausschnitte auf dem Kern: Lage (Anteil der Länge) und Detailfenster-Platz
+    // Ereignis-Schicht möglichst weit unten im Kern (damit sich die Ausschnitte nicht überlagern)
+    const evs = EVENTS.filter(([y]) => y <= m.topYear && depthAt(y) != null && depthAt(y) <= m.length * 0.96);
+    const ev = evs.sort((a, b) => Math.abs(depthAt(a[0]) / m.length - 0.82) - Math.abs(depthAt(b[0]) / m.length - 0.82))[0];
+    const segLen = Math.max(m.length * 0.075, 0.6);
+    const segs = [
+      { key: "layers", title: "Annual layers", at: 0.08, side: "L", row: 0,
+        text: "Light and dark bands, like tree rings: dark in summer, light in winter. A thick band means a snowy year." },
+      { key: "isotopes", title: "Oxygen isotopes", at: 0.27, side: "R", row: 0,
+        text: "The ratio of ¹⁸O to ¹⁶O shows how warm it was when the snow fell. Blue marks hot summers." },
+      { key: "bubbles", title: "Air bubbles", at: 0.46, side: "L", row: 1,
+        text: "Tiny bubbles keep the air of the time the ice formed, greenhouse gases included." },
+      { key: "events", title: "Event layers", at: ev ? depthAt(ev[0]) / m.length : 0.8, side: "R", row: 1,
+        text: ev ? `${ev[1]}: such marked layers date the ice exactly and link cores from different sites.` : "Ash, dust and fallout leave marked layers that date the ice exactly." }
+    ];
+    const CAP_T = 22, CAP_B = 84;                    // Platz für Beschriftung über / Text unter jedem Fenster
+    const S = Math.max(110, Math.min(232, (H - 2 * (CAP_T + CAP_B) - 16) / 2, cx - rw - 150));
+    const gapX = Math.max(90, Math.min(200, cx - rw - S - 40));
+    const px = { L: cx - rw - gapX - S, R: cx + rw + gapX };
+    const py = [CAP_T, H - S - CAP_B];
+    const over = el("g", {}, svgRoot);
+    segs.forEach((sg, n) => {
+      const d0 = Math.max(0, Math.min(m.length - segLen, sg.at * m.length - segLen / 2)), d1 = d0 + segLen;
+      // Markierung auf dem Kern (dreht sich mit)
+      const mx0 = cx - rw - 6, mx1 = cx + rw + 6, my0 = Y(d0), my1 = Y(d1);
+      el("rect", { class: "pr-mark", x: mx0, y: my0, width: mx1 - mx0, height: my1 - my0 }, svg);
+      const c = [rot(mx0, my0), rot(mx1, my0), rot(mx1, my1), rot(mx0, my1)];
+      const X = px[sg.side], Yp = py[sg.row];
+      // zwei Linien von der Markierung zum Fenster (wie im Rosetta-Bild)
+      const pc = sg.side === "L" ? [[X + S, Yp], [X + S, Yp + S]] : [[X, Yp], [X, Yp + S]];
+      const mc = sg.side === "L" ? [c[0], c[3]] : [c[1], c[2]];
+      el("line", { class: "pr-zoom", x1: mc[0][0], y1: mc[0][1], x2: pc[0][0], y2: pc[0][1] }, over);
+      el("line", { class: "pr-zoom", x1: mc[1][0], y1: mc[1][1], x2: pc[1][0], y2: pc[1][1] }, over);
+      // Fenster
+      const gp = el("g", {}, over);
+      const cid = "pr-win" + n;
+      el("rect", { x: X, y: Yp, width: S, height: S }, el("clipPath", { id: cid }, defs));
+      el("rect", { class: "pr-win-bg", x: X, y: Yp, width: S, height: S }, gp);
+      const inW = el("g", { "clip-path": `url(#${cid})` }, gp);
+      const yA = yearAtD(d0), yB = yearAtD(d1);
+      const segYrs = yrs.filter(([, d]) => d >= d0 - 1e-6 && d <= d1 + 1e-6);
+      const YW = (d) => Yp + (d - d0) / (d1 - d0) * S;
+      if (sg.key === "layers") {
+        segYrs.forEach(([y, d], i) => {
+          const dn = i + 1 < segYrs.length ? segYrs[i + 1][1] : Math.min(d1, d + (d1 - d0) / Math.max(1, segYrs.length));
+          const t = YW(d), h = Math.max(4, YW(dn) - t), s = 0.35 + hash(y) * 0.3;
+          el("rect", { x: X, y: t + h * (1 - s), width: S, height: h * s, fill: "#7f95e3", opacity: 0.55, filter: "url(#pr-soft)" }, inW);
+          if (h > 13) el("text", { class: "pr-wt", x: X + S - 8, y: t + h * (1 - s / 2) + 3.5, "text-anchor": "end" }, inW).textContent = y;
+        });
+        if (!segYrs.length) for (let k = 0; k < 7; k++) el("rect", { x: X, y: Yp + k * S / 7 + S / 14, width: S, height: S / 16, fill: "#7f95e3", opacity: 0.45, filter: "url(#pr-soft)" }, inW);
+      }
+      if (sg.key === "isotopes") {
+        segYrs.forEach(([y, d], i) => { if (D.hotSummers[y] && i + 1 < segYrs.length) el("rect", { x: X, y: YW(d), width: S, height: Math.max(3, YW(segYrs[i + 1][1]) - YW(d)), fill: "#2e48cf", opacity: 0.18 }, inW); });
+        const pts = [];
+        const NP = 40;
+        for (let k = 0; k <= NP; k++) {
+          const d = d0 + (d1 - d0) * k / NP, y = yearAtD(d);
+          const v = 0.3 + (y - 1900) / 140 * 0.35 + (D.hotSummers[y] ? 0.2 : 0) + Math.sin(k * 1.9 + n) * 0.12 + (hash(k + y) - 0.5) * 0.1;
+          pts.push(`${(X + 18 + Math.max(0, Math.min(1, v)) * (S - 36)).toFixed(1)},${(Yp + S * k / NP).toFixed(1)}`);
+        }
+        el("polyline", { points: pts.join(" "), fill: "none", stroke: "#2e48cf", "stroke-width": 1.6 }, inW);
+        el("text", { class: "pr-wt", x: X + 8, y: Yp + S - 8 }, inW).textContent = "colder";
+        el("text", { class: "pr-wt", x: X + S - 8, y: Yp + S - 8, "text-anchor": "end" }, inW).textContent = "warmer";
+      }
+      if (sg.key === "bubbles") {
+        for (let k = 0; k < 70; k++) {
+          const r = 1.5 + hash(k + 31) * hash(k + 7) * 7;
+          el("circle", { cx: X + hash(k + 3) * S, cy: Yp + hash(k + 19) * S, r: r.toFixed(1), fill: "#ffffff", "fill-opacity": 0.55, stroke: "#2e48cf", "stroke-opacity": 0.6, "stroke-width": 0.9 }, inW);
+        }
+      }
+      if (sg.key === "events") {
+        segYrs.forEach(([y, d], i) => { if (i % 2) el("rect", { x: X, y: YW(d), width: S, height: 3, fill: "#7f95e3", opacity: 0.35, filter: "url(#pr-soft)" }, inW); });
+        if (ev) {
+          const t = YW(depthAt(ev[0]));
+          const col = ev[1].startsWith("Fallout") ? "#2a2f37" : ev[1].startsWith("Ash") ? "#5a5f68" : "#c9a36a";
+          el("rect", { x: X, y: t - 4, width: S, height: 8, fill: col, opacity: 0.85 }, inW);
+          el("text", { class: "pr-wt dark", x: X + 8, y: t - 9 }, inW).textContent = `${ev[0]} · ${ev[1]}`;
+        }
+      }
+      el("rect", { class: "pr-win", x: X, y: Yp, width: S, height: S }, gp);
+      // Beschriftung: oben links Titel + Länge des Ausschnitts, unten rechts Jahre
+      el("text", { class: "pr-wl", x: X, y: Yp - 8 }, gp).textContent = `${sg.title} · ${fmtM(d1 - d0)} of core`;
+      const yrsTxt = yA === yB ? `≈ ${yA}` : `≈ ${Math.min(yA, yB)}–${Math.max(yA, yB)}`;
+      el("text", { class: "pr-wl", x: X + S, y: Yp + S + 16, "text-anchor": "end" }, gp).textContent = `${yrsTxt} · ${fmtM(d0)} deep`;
+      const fo = el("foreignObject", { x: X, y: Yp + S + 24, width: S, height: 70 }, gp);
+      const div = document.createElement("div"); div.className = "pr-wtext"; div.textContent = sg.text; fo.appendChild(div);
     });
-    // heller Rand (Glanz) und Oberfläche
+
+    // gewähltes Jahr als leuchtender Ring
+    const yr = App.state.year, dY = depthAt(yr);
+    if (dY != null && dY >= 0 && dY <= m.length && yr <= m.topYear) {
+      const schematic = !core.real || !!core.schematicLayers;
+      el("ellipse", { class: "pr-ring on" + (schematic ? " schem" : ""), cx, cy: Y(dY), rx: rw, ry, fill: "url(#pr-hatch)", filter: "url(#pr-glow)" }, svg);
+      el("text", { class: "pr-yl on", x: cx + rw + 12, y: Y(dY) + 4 + (Y(dY) - y0 < 22 ? 14 : 0) }, svg).textContent = Y(dY) - y0 < 22 ? `${yr}, at the surface` : `${yr}, ${Math.round(dY)} m`;
+    }
+    // Glanz, Oberfläche, Durchmesser, Beschriftung oben/unten
     el("path", { d: `M${cx - rw},${y0} L${cx - rw},${y1}`, stroke: "#ffffff", "stroke-width": 2.2, opacity: 0.9 }, svg);
     el("path", { d: `M${cx + rw},${y0} L${cx + rw},${y1}`, stroke: "#ffffff", "stroke-width": 1.4, opacity: 0.7 }, svg);
     el("ellipse", { class: "pr-top", cx, cy: y0, rx: rw, ry }, svg);
-    // Durchmesser oben
-    const dy = y0 - ry - 16;
+    const dy = y0 - ry - 12;
     el("line", { class: "pr-dim", x1: cx - rw, x2: cx + rw, y1: dy, y2: dy, "marker-start": "url(#pr-arr)", "marker-end": "url(#pr-arr)" }, svg);
-    el("text", { class: "pr-yl dim", x: cx - 26, y: dy - 7 }, svg).textContent = "Ø 10–15 cm";
-    el("text", { class: "pr-yl dim", x: cx + rw + 34, y: y0 - 12 }, svg).textContent = core.real ? `Surface, drilled ${m.topYear}` : `Surface ${m.topYear}`;
-    el("text", { class: "pr-yl dim", x: cx + rw + 34, y: y1 + 4 }, svg).textContent = core.real ? (core.toBedrock ? `Bedrock, ${core.length} m` : `End of core, ${core.length} m`) : `Bedrock, approx. ${m.length} m`;
+    el("text", { class: "pr-yl dim", x: cx + rw + 12, y: dy + 3 }, svg).textContent = "Ø 10–15 cm";
+    if (!(dY != null && Y(dY) - y0 < 22 && yr <= m.topYear)) el("text", { class: "pr-yl dim", x: cx + rw + 12, y: y0 + 14 }, svg).textContent = core.real ? `Surface, drilled ${m.topYear}` : `Surface ${m.topYear}`;
+    el("text", { class: "pr-yl dim", x: cx + rw + 12, y: y1 + 4 }, svg).textContent = core.real ? (core.toBedrock ? `Bedrock, ${core.length} m` : `End of core, ${core.length} m`) : `Bedrock, approx. ${m.length} m`;
     App.$("pr-after").textContent = yr > m.topYear ? `${yr} is after the ${m.topYear} drilling and not in the core.` : "";
-    // Texte wieder gerade stellen
-    svg.querySelectorAll("text").forEach((t) => t.setAttribute("transform", `rotate(${-ANG} ${t.getAttribute("x")} ${t.getAttribute("y")})`));
+    svg.querySelectorAll("text").forEach((tx) => tx.setAttribute("transform", `rotate(${-ANG} ${tx.getAttribute("x")} ${tx.getAttribute("y")})`));
     svg = svgRoot;
-    const lensNote = { layers: "Bands drawn schematically.", isotopes: "Isotope curve is schematic; blue bands mark hot summers.", bubbles: "Bubbles drawn schematically.", events: "Typical marker layers in Alpine ice, placed at their year." }[lens];
-    App.$("pr-note").textContent = m.note + " " + lensNote + " Polar ice cores reach more than 3 km, about 400,000 years; Alpine cores are much shorter.";
+    App.$("pr-note").innerHTML = `${m.note} Bands, curve and bubbles in the windows are drawn schematically. After the Deutsche Meteorologische Gesellschaft: <a href="https://www.dmg-ev.de/2023/03/22/eisbohrkern-was-verraet-ein-eisbohrkern-ueber-einen-gletscher/" target="_blank" rel="noopener">What an ice core reveals about a glacier</a> (2023).`;
   }
 
   function table() {
@@ -223,12 +257,6 @@ window.Probe = (function () {
 
   function init() {
     root = App.$("probe"); svg = App.$("pr-svg");
-    App.$("pr-lens").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-lens]"); if (!b) return;
-      lens = b.dataset.lens;
-      App.$("pr-lens").querySelectorAll("button[data-lens]").forEach((x) => x.setAttribute("aria-selected", x === b));
-      drawCore();
-    });
     App.$("pr-toggle").addEventListener("click", () => {
       const open = App.$("pr-table-wrap").classList.toggle("open");
       App.$("pr-toggle").setAttribute("aria-pressed", open);

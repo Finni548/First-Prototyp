@@ -13,7 +13,7 @@ window.CubeView = (function () {
   const D = GLACIER_DATA;
   let stage, ice, labels;          // ice = Würfel aller Gletscher
   let gcube = null, gId = null;    // gcube = Würfel eines Gletschers
-  let spin = 0.18, spinTarget = 0.18, opening = false;   // langsame Drehung
+  let spin = 0, spinTarget = 0, opening = false;   // dreht sich nicht von selbst
   let hoverYear = null;
   const pinned = new Set();
   const cores = [];                // { mesh, g, peak } im grossen Würfel
@@ -198,7 +198,7 @@ window.CubeView = (function () {
     if (gcube) gcube.group.visible = showG;
     cores.forEach((c) => (c.mesh.visible = false));
     stage.active = mode !== "probe" && mode !== "overview";
-    if (spinning()) spinTarget = 0.18;
+    if (spinning()) spinTarget = 0;
     stage.interactive = mode === "cube" || mode === "glacier";
     if (mode === "glacier") labels.clear();
     stage.flyTo(CAM[CAM[mode] ? mode : "overview"]);

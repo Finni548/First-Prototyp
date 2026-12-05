@@ -665,15 +665,15 @@ window.StackView = (function () {
       });
     }
     const TEXT = [
-      { t: "Map", s: () => `Glacier ice across Switzerland. Press play and watch it shrink from 1970 to today.`,
+      { t: "Map", s: () => `Glacier ice across Switzerland. Pick any year from 1970 to today in the timeline.`,
         live: (r) => `<b>${r.year}</b> · ${App.fmt(D.chArea(r.year), 0)} km² of ice`, cta: "Click the map to explore it" },
-      { t: "Sun and shade", s: () => `One summer day on the glaciers. Press play: the sun moves from east to west, and the ice lasts longest where it stays in the shade.`,
+      { t: "Sun and shade", s: () => `Ice lasts longest where the sun reaches it least. Light and shade are modelled from the terrain, with the sun in the south.`,
         live: (r) => r.clock ? `<b>${r.clock}</b> · ${r.dark}% of the ice in the shade` : `Sun from the south, at noon`, cta: "Click the layer to look closer" },
-      { t: "Meltwater", s: () => `From every patch of ice the water finds the steepest way down into the valleys and rivers. Press play to follow it.`,
-        live: (r) => `<b>${Math.round(r.tt * 100)}%</b> of the way downhill`, cta: "Click the layer to look closer" },
+      { t: "Meltwater", s: () => `From every patch of ice the water finds the steepest way down into the valleys and rivers.`,
+        live: (r) => `<b>${plates[2].seeds || 0}</b> water paths from the ice of ${App.state.year}`, cta: "Click the layer to look closer" },
       { t: "Vanished glaciers", s: () => `The real outlines from the Swiss Glacier Inventory. Black is the ice of 1973. Press play to see what was left in 2016 and 2023. ${D.vanished.countAll} glaciers disappeared completely.`,
         live: (r) => `<b>${r.vyr}</b> · ${App.fmt(plates[3].areas[r.vyr], 0)} km² of ice${r.vyr > 1973 ? ` · ${App.fmt(plates[3].areas[1973] - plates[3].areas[r.vyr], 0)} km² gone` : ""}`, cta: "Click the layer to look closer" },
-      { t: "Ice volume", s: () => `All Swiss ice in one block, with the relief of the country on top. Press play: from 1970 to today the ice sinks as the volume shrinks.`,
+      { t: "Ice volume", s: () => `All Swiss ice in one block, with the relief of the country on top. Pick a year in the timeline to see how much was left.`,
         live: (r) => `<b>${r.year}</b> · all Swiss ice: ${App.fmt(D.vol(r.year))} km³, ${App.fmt(D.vol(r.year) / D.V0 * 100, 0)}% of 1970`, cta: "Click the layer to open the cube" }
     ];
     let lastYear = null, lastDay = -1, lastFlow = -1, lastFade = -1, darkNow = 0, goneNow = 0, clock = "", vyr = 2023;
@@ -719,10 +719,11 @@ window.StackView = (function () {
       el.querySelector(".st-text").textContent = T.s();
       el.querySelector(".st-cta").textContent = T.cta;
       el.querySelector(".st-legend").innerHTML = typeof plates[i].legend === "function" ? plates[i].legend() : plates[i].legend;
+      el.querySelector(".st-ctrl").hidden = i !== 3;      // Play gibt es nur auf Vanished glaciers
       el.querySelector(".st-next").textContent = cur === LAST ? "Scroll on to go back to the overview" : `Scroll on: ${TEXT[i + 1].t}`;
     }
     function togglePlay() {
-      if (anim.i < 0) return;
+      if (anim.i !== 3) return;
       if (anim.run) { anim.run = false; }
       else { if (anim.t >= 1) anim.t = 0; anim.run = true; Timeline.stop(); }
     }
@@ -818,7 +819,7 @@ window.StackView = (function () {
         if (!on() || e.target.closest("input, button")) return;
         if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); lock = 0; step(1); }
         if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); lock = 0; step(-1); }
-        if (e.key === " " && cur >= 2) { e.preventDefault(); togglePlay(); }
+        if (e.key === " " && cur === 5) { e.preventDefault(); togglePlay(); }
         if (e.key === "Home") go(0);
       });
     }
