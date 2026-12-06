@@ -710,7 +710,14 @@ window.StackView = (function () {
       if (sec >= 2) { anim = { i: sec - 2, t: 1, run: false, played: false }; }
       fillText();
     }
+    function crumbs() {
+      if (focus >= 0 || App.state.mode !== "overview") return;
+      App.$("crumbs").innerHTML = cur >= 2
+        ? `<li><a href="#home" data-route="home">Overview</a></li><li aria-current="page">${plates[cur - 2].title}</li>`
+        : `<li aria-current="page">Overview</li>`;
+    }
     function fillText() {
+      crumbs();
       const i = cur - 2;
       if (i < 0) return;
       const T = TEXT[i];
@@ -850,5 +857,6 @@ window.StackView = (function () {
     onRoute(App.state);
   }
 
-  return { init, isFocused: () => focus >= 0, unfocus: () => { if (focus >= 0) focusPlate(-1); } };
+  return { init, isFocused: () => focus >= 0 || story.section() >= 2,
+    unfocus: () => { if (focus >= 0) focusPlate(-1); story.go(1); } };   // Overview links = Overview rechts: zurück zum ganzen Block
 })();

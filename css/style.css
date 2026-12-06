@@ -754,3 +754,13 @@ body.story-on .page-home .home-text { opacity: 0; pointer-events: none; }
 .pr-side { top: -112px !important; }
 .pr-side .pr-table-wrap.open { box-shadow: 0 0 0 1px var(--rule); padding: 12px 14px; max-height: 60vh; overflow-y: auto; }
 .ov-story .st-ctrl[hidden] { display: none; }
+/* Ebenen-Navigation oben rechts, auf der Höhe des Pfads „Overview“ links */
+.ov-dots { top: 85px !important; right: 22px; flex-direction: row; align-items: center; gap: 4px; }
+.ov-dots .dot-ov { margin: 0 8px 0 0; }
+/* Overview: Pfad und Zurück-Pfeil immer klickbar (liegen über dem Block) */
+.page-home.state-overview .view-head { z-index: 7; }
+.page-home.state-overview .view-head .crumbs, .page-home.state-overview .view-head .crumbs * { pointer-events: auto; }
+/* auf einer Ebene der Geschichte: Zurück-Pfeil sichtbar (führt zum Überblick) */
+.page-home.state-overview.story-on .back-btn { display: grid; }
+/* Timeline: die Zahl unter der Maus blau hervorgehoben */
+.timeline .tl-year.f-hot { color: var(--blue); font-weight: 600; }

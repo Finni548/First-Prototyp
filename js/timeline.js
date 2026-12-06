@@ -78,14 +78,13 @@ window.Timeline = (function () {
     const tl = track.closest(".timeline");
     let showT = null;
     const showAll = () => { tl.classList.add("show-all"); clearTimeout(showT); showT = setTimeout(() => tl.classList.remove("show-all"), 1400); };
-    track.addEventListener("wheel", showAll, { passive: true });
     // Ziehharmonika: in Ruhe liegen die Jahre gleichmässig eng beieinander,
     // rund um die Maus gehen sie weich auseinander (Fisheye), der Rest rückt zusammen.
     // Alles wird pro Frame sanft nachgezogen (lerp), damit es ruhig fürs Auge bleibt.
     const items = () => list.querySelectorAll(".tl-year");
     const st = new Map();            // pro Jahr: aktuelle y, Grösse, Versatz, Deckkraft
-    let mY = null, focus = null, amt = 0, raf = 0;
-    const D = 2.4, SIG = 30;         // Stärke der Spreizung · Radius der Lupe (px)
+    let mY = null, focus = null, amt = 0, raf = 0, hoverOn = true, hotYear = null;
+    const SIG = 30;                  // Radius der Vergrösserung (px)
     const lerp = (a, b, k) => a + (b - a) * k;
     let last = 0;
     const frame = (now) => {
@@ -95,27 +94,31 @@ window.Timeline = (function () {
       const bs = items(), n = bs.length; if (!n) return;
       const H = list.clientHeight, h = bs[0].offsetHeight || 12, span = Math.max(1, H - h);
       const pitch = span / (n - 1);
-      const inside = mY != null && mY >= -12 && mY <= H + 12;
+      const scrolling = tl.classList.contains("show-all");   // gerade gescrollt / gezogen: nur das gewählte Jahr zeigen
+      const inside = mY != null && mY >= -12 && mY <= H + 12 && !scrolling && hoverOn;
       amt = lerp(amt, inside || dragging ? 1 : 0, K(.14));
       // Mittelpunkt sitzt sofort an der Maus: die Zahl, auf die man zielt, bleibt stehen, nur die Nachbarn weichen weich aus
       if (inside) focus = Math.max(0, Math.min(span, mY - h / 2));
-      const F = focus == null ? span / 2 : focus, Dk = D * amt;
-      const all = tl.classList.contains("show-all");
+      const F = focus == null ? span / 2 : focus;
+      hotYear = inside && amt > 0.3 ? +bs[Math.max(0, Math.min(n - 1, Math.round(F / pitch)))].dataset.year : null;
       let moving = Math.abs(amt - (inside || dragging ? 1 : 0)) > .002;
       bs.forEach((b, i) => {
         const x = i * pitch;
-        let y = x, g1 = 1;
-        if (Dk > .001) {
-          const L = x < F ? F : span - F, d = Math.abs(x - F), tt = L > 0 ? d / L : 0;
-          const g = (Dk + 1) * tt / (Dk * tt + 1);
-          g1 = (Dk + 1) / Math.pow(Dk * tt + 1, 2);           // örtlicher Abstand (relativ)
-          y = x < F ? F - g * L : F + g * L;
-        }
+        // örtliche Lupe: nur Zahlen nahe der Maus rücken auseinander, weiter weg und an den Rändern bleibt alles gleichmässig
+        const Wl = 34, edge = Math.min(1, F / (Wl * 1.6), (span - F) / (Wl * 1.6));
+        const A = 40 * amt * Math.max(0.35, edge);
+        const u = (x - F) / Wl, e2 = Math.exp(-u * u / 2);
+        const y = Math.max(0, Math.min(span, x + A * u * e2));
+        const g1 = 1 + (A / Wl) * (1 - u * u) * e2;            // örtlicher Abstand (relativ)
         const q = (y - F) / SIG, f = amt * Math.exp(-q * q);
         const sel = b.classList.contains("is-sel") || b.classList.contains("is-pin");
         const dec = b.classList.contains("dec");
         const gap = pitch * g1;
-        const oT = sel || dec ? 1 : all ? 1 : amt * Math.max(0, Math.min(1, (gap - 9) / 9));
+        const hot = !scrolling && hoverOn && f > 0.6;       // die Zahl direkt unter der Maus
+        const yv = +b.dataset.year;
+        const near = (yy) => yy != null && yy !== yv && Math.abs(yy - yv) <= 2;
+        // Jahrzehnt-Zahl direkt neben der gewählten / gezeigten Zahl kurz ausblenden (keine Überlappung)
+        const oT = sel || hot ? 1 : dec ? (near(App.state.year) || near(hotYear) ? 0 : 1) : 0;
         const tg = { y, s: 1 + f * .5 + (sel ? .18 : 0), x: -f * 12 - (sel ? 6 : 0), o: oT };
         let c = st.get(b);
         if (!c) { c = { ...tg }; st.set(b, c); }
@@ -124,12 +127,12 @@ window.Timeline = (function () {
         b.style.transform = `translate(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px) scale(${c.s.toFixed(3)})`;
         b.style.setProperty("--o", c.o.toFixed(3));
         b.style.pointerEvents = c.o < .3 ? "none" : "";
-        b.classList.toggle("f-hot", f > .8);
+        b.classList.toggle("f-hot", hot);
       });
       if (moving) ask(); else last = 0;
     };
     const ask = () => { if (!raf) raf = requestAnimationFrame(frame); };
-    tl.addEventListener("pointermove", (e) => { mY = e.clientY - list.getBoundingClientRect().top; ask(); });
+    tl.addEventListener("pointermove", (e) => { const y = e.clientY - list.getBoundingClientRect().top; if (mY == null || Math.abs(y - mY) > 2) hoverOn = true; mY = y; ask(); });
     tl.addEventListener("pointerleave", () => { mY = null; ask(); });
     window.addEventListener("resize", ask);
     App.onChange(ask);
@@ -137,7 +140,30 @@ window.Timeline = (function () {
     ask();
     list.addEventListener("pointerdown", showAll);
     list.addEventListener("pointermove", () => { if (dragging) showAll(); });
-    track.addEventListener("wheel", (e) => { e.preventDefault(); stop(); App.setYear(App.state.year - Math.sign(e.deltaY)); }, { passive: false });
+    // Scrollen irgendwo auf der Timeline-Leiste wechselt das Jahr: runter = früher, hoch = später.
+    // Kleine Trackpad-Schritte werden gesammelt (ca. 1 Jahr pro 40 px), damit es ruhig läuft.
+    let wAcc = 0, wT = 0, wY = null;
+    tl.addEventListener("wheel", (e) => {
+      e.preventDefault(); e.stopPropagation(); stop(); showAll(); hoverOn = false;
+      const now = performance.now();
+      if (now - wT > 300) wAcc = 0;
+      wT = now;
+      // neu ansetzen nur, wenn die Maus seit dem letzten Scrollen bewegt wurde
+      const fresh = wY == null || Math.abs(e.clientY - wY) > 3;
+      wY = e.clientY;
+      if (fresh) {
+        wAcc = 0;
+        // neue Scroll-Bewegung über der Liste: zuerst auf das Jahr unter der Maus springen
+        const r = list.getBoundingClientRect();
+        if (e.clientY >= r.top && e.clientY <= r.bottom) { const y0 = yearAt(e.clientY); if (y0 !== App.state.year) { App.setYear(y0); return; } }
+      }
+      const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      // Mausrad: ein Raster = ein Jahr · Trackpad: kleine Schritte sammeln (ca. 1 Jahr pro 40 px)
+      let steps;
+      if (Math.abs(dy) >= 50 && !e.wheelDeltaX && Number.isInteger(e.deltaY)) { steps = Math.sign(dy); wAcc = 0; }
+      else { wAcc += dy; steps = Math.trunc(wAcc / 40); }
+      if (steps) { wAcc -= steps * 40; App.setYear(Math.max(GLACIER_DATA.FIRST, Math.min(GLACIER_DATA.LAST, App.state.year - steps))); }
+    }, { passive: false });
     window.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT") return;
       const k = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
