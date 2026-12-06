@@ -764,3 +764,31 @@ body.story-on .page-home .home-text { opacity: 0; pointer-events: none; }
 .page-home.state-overview.story-on .back-btn { display: grid; }
 /* Timeline: die Zahl unter der Maus blau hervorgehoben */
 .timeline .tl-year.f-hot { color: var(--blue); font-weight: 600; }
+/* ===== Legenden überall gleich: Farbfeld vor der Beschriftung, ein Eintrag pro Zeile ===== */
+.sk-legend, .ov-story .st-legend { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.lg-it { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.4; }
+.lg-it .lg-sw { flex: none; width: 10px; height: 10px; vertical-align: 0; }
+.lg-it .lg-sw.wide { width: 24px; }
+.lg-it .lg-sw.pin { border-radius: 50% 50% 50% 0; transform: rotate(-45deg); width: 9px; height: 9px; }
+.lg-it .lg-sw.lake { background: #c8d3f4; }
+
+/* ===== Overview-Text: oben rechts unter der Navigation, kompakt ===== */
+.page-home.state-overview .home-text { left: auto !important; right: 22px !important; top: 128px !important; bottom: auto !important; width: 280px !important; height: auto; padding: 0 !important; background: none !important; }
+.state-overview .home-text .lead { font-size: var(--fs-xs) !important; line-height: 1.5; color: var(--ink); margin: 0; }
+.state-overview .home-text .stats { display: grid !important; grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 18px; row-gap: 0; margin: 10px 0 0 !important; }
+.state-overview .home-text .stats div { display: flex; flex-direction: column-reverse; }
+.state-overview .home-text .stats dd { margin: 0; font-size: var(--fs-s) !important; color: var(--ink); }
+.state-overview .home-text .stats dt { font-size: var(--fs-xs); color: var(--ink-2); }
+.state-overview .home-text .src-note { margin-top: 8px !important; font-size: var(--fs-xs); color: var(--ink-2); opacity: .8; }
+/* im Vollbild-Start ausgeblendet, im Überblick sichtbar */
+.page-home.hero-on .home-text { opacity: 0 !important; }
+.page-home.state-overview .home-text { top: 124px !important; width: 300px !important; }
+.state-overview .home-text .stats { grid-template-columns: repeat(3, max-content); align-items: start; }
+.state-overview .home-text .stats div { flex-direction: column; }
+.state-overview .home-text .stats dd { order: 1; line-height: 1.3; white-space: nowrap; }
+.state-overview .home-text .stats dt { order: 2; white-space: nowrap; }
+/* Quellenangabe klein unten links */
+.state-overview .home-text .src-note { position: fixed; left: var(--pad); bottom: 14px; width: 560px; margin: 0 !important; }
+.page-home.state-overview .home-text { top: 120px !important; width: 264px !important; }
+.state-overview .home-text .stats { column-gap: 14px; margin-top: 8px !important; }
+.page-home.state-overview .home-text { top: 66px !important; }

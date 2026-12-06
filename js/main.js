@@ -90,7 +90,7 @@ window.App = (function () {
     note.classList.toggle("hot", !!hot);
 
     const v = D.vol(y);
-    $("st-gone").textContent = D.vanished.count + " glaciers";
+    $("st-gone").textContent = D.vanished.countAll + " glaciers";   // überall dieselbe Zahl
     $("st-pct").textContent = signed(v / D.V0 * 100 - 100, 0) + "%";
     $("st-vol").textContent = fmt(v) + " km³";
     document.querySelectorAll(".yr").forEach((e) => (e.textContent = y));

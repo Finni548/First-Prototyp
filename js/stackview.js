@@ -102,7 +102,7 @@ window.StackView = (function () {
     const map = relief({ border: true, nx: 260, vscale: 0.45 });
     P.push({ r: map, key: "map", num: "01", title: "Map",
       text: () => `All glacier ice in ${App.state.year}. Click to open the map.`,
-      legend: `<span class="lg-sw" style="background:#2e48cf"></span>Glacier ice <span class="lg-sw" style="background:#7f95e3;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></span>Glacier with data <span class="lg-sw lake"></span>Lakes`,
+      legend: LG([[SW("background:#2e48cf"), "Glacier ice"], [SW("background:#7f95e3", "pin"), "Glacier with data"], [SW("", "lake"), "Lakes"]]),
       update: (y) => map.setYear(y) });
     const W = map.W, DEP = map.DEP;
 
@@ -124,7 +124,7 @@ window.StackView = (function () {
     const ctxS = cvS.getContext("2d"), imgS = ctxS.createImageData(G.FN, G.FY);
     const sunPlate = flatPlate(W, DEP, cvS);
     P.push({ r: sunPlate, key: "sun", num: "02", title: "Sun and shade",
-      text: () => P[1].stat || "", legend: `<span class="lg-bar" style="background:linear-gradient(90deg,#2a2f37,#8a8f98,#f4f5f6)"></span><span class="lg-ends"><span>Shade</span><span>Sun</span></span><span class="lg-sw" style="background:#2e48cf"></span>Ice`,
+      text: () => P[1].stat || "", legend: LG([[SW("background:linear-gradient(90deg,#2a2f37,#f4f5f6)", "wide"), "Shade to sun"], [SW("background:#2e48cf"), "Ice"]]),
       update: () => {} });
 
     // ---------- 03 Meltwater ----------
@@ -144,7 +144,7 @@ window.StackView = (function () {
     };
     P.push({ r: melt, key: "melt", num: "03", title: "Meltwater",
       text: () => `Where the water of the ice runs downhill.`,
-      legend: `<span class="lg-sw" style="background:linear-gradient(#3a404a 40%,#fff 40%,#fff 60%,#3a404a 60%)"></span>Water path <span class="lg-sw" style="background:#7f95e3"></span>In the ice`,
+      legend: LG([[SW("background:#ffffff;border:1px solid #3a404a"), "Water path"], [SW("background:#7f95e3"), "Water from the ice"]]),
       update: () => {} });
     P[2].flow = flow;
 
@@ -192,7 +192,7 @@ window.StackView = (function () {
       rows: [["Ice in 1973", App.fmt(aV[1973], 0) + " km²"], ["Ice in 2016", App.fmt(aV[2016], 0) + " km²"], ["Ice in 2023", App.fmt(aV[2023], 0) + " km²"]] };
     P.push({ r: van, key: "vanished", num: "04", title: "Vanished glaciers", card: vanCard,
       text: () => `Ice of 1973 in black, ice of 2023 in blue: ${App.fmt(aV[1973] - aV[2023], 0)} km² are gone.`,
-      legend: `<span class="lg-sw" style="background:#000"></span>Ice in 1973, now gone <span class="lg-sw" style="background:#2e48cf"></span>Ice still there`,
+      legend: LG([[SW("background:#000"), "Ice in 1973, now gone"], [SW("background:#2e48cf"), "Ice still there"]]),
       update: () => {} });
     P[3].show = (u) => { drawVan(u); const yr = u <= 0.25 ? 1973 : u <= 0.75 ? 2016 : 2023; return yr; };
     P[3].areas = aV;
@@ -282,7 +282,7 @@ window.StackView = (function () {
     vol = buildVolume(W, DEP);
     P.push({ r: { group: vol.group, W, DEP }, key: "volume", num: "05", title: "Ice volume", isVol: true,
       text: () => { const y = App.state.year, v = D.vol(y); return `${App.fmt(v)} km³ in ${y}${y === D.PROVISIONAL ? " (provisional)" : ""}: ${App.fmt(v / D.V0 * 100, 0)}% of 1970.`; },
-      legend: `<span class="lg-sw" style="background:#7f95e3;border:1px solid #2e48cf"></span>Ice left `,
+      legend: LG([[SW("background:#7f95e3;border:1px solid #2e48cf"), "Ice left"]]),
       update: (y) => { vol.setYear(y); glac.setYear(y); } });
     // Ice volume in der Geschichte: hier steht derselbe Cube wie auf der Cube-Seite
     const glac = Scene3D.buildIceCube({ swiss: true });
@@ -606,6 +606,9 @@ window.StackView = (function () {
     if (on) { stage.resize(); }
   }
 
+  // Legende einheitlich: jede Zeile = Farbfeld vor der Beschriftung
+  const LG = (items) => items.map(([sw, label]) => `<span class="lg-it">${sw}<span>${label}</span></span>`).join("");
+  const SW = (style, cls) => `<i class="lg-sw${cls ? " " + cls : ""}" style="${style || ""}"></i>`;
   // =================== Overview als Abfolge von Abschnitten ===================
   // 0  Vollbild: der geschlossene Block füllt die ganze Fläche (wie ein Titelbild)
   // 1  Überblick: der Block öffnet sich, die Ebenen schweben leicht schräg auseinander
