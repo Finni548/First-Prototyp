@@ -30,12 +30,12 @@ window.Home = (function () {
     const C = (label, route) => ({ label, route });
     const t = {
       overview: { title: null, lede: "", crumbs: [C("Overview")] },
-      cube: { title: `Cube, all glaciers`,
+      cube: { title: `Ice volume`,
         lede: "Each layer is one year. Click years in the timeline to show several layers at once; click again to hide one. Point at a pin to open a glacier.",
-        crumbs: [C("Overview", "home"), C("Cube")] },
+        crumbs: [C("Overview", "home"), C("Ice volume")] },
       glacier: g && { title: g.name,
         lede: "The area year by year: each plate shows the terrain with contour lines every 100 m and the ice in blue. Click years in the timeline to stack them as layers; click again to hide one. Click a plate to open the area with its ice cores.",
-        crumbs: s.via === "map" ? [C("Overview", "home"), C("Map", "map"), C(g.name)] : [C("Overview", "home"), C("Cube", "cube"), C(g.name)] },
+        crumbs: s.via === "map" ? [C("Overview", "home"), C("Map", "map"), C(g.name)] : [C("Overview", "home"), C("Ice volume", "cube"), C(g.name)] },
       map: { title: "Glacier map",
         lede: "Point at a pin to see the glacier, click to open its area. Drag to rotate the map, scroll to zoom.",
         crumbs: [C("Overview", "home"), C("Map")] },
@@ -62,6 +62,7 @@ window.Home = (function () {
   function onRoute(s) {
     const mode = s.mode;
     ALL.forEach((m) => page.classList.toggle("state-" + m, m === mode));
+    document.body.classList.toggle("no-tl", mode === "overview");   // Overview: keine Timeline, erst ab dem Cube
     head(s);
     // im Cube-Modus läuft die Zeitleiste von selbst
     // keine Animation startet von selbst: abspielen nur über ▶ in der Timeline

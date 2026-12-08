@@ -11,7 +11,7 @@
 window.GlacierView = (function () {
   const D = GLACIER_DATA;
   const YEARS = [1970, 1985, 2000, 2015];          // + gewähltes Jahr oben
-  const GAP = 2.3, ROWS = 84, ICE_T = 0.22;        // Abstand, Anzahl Linien, Eisdicke (Welt-Einheiten, überhöht)
+  const GAP = 1.75, ROWS = 84, ICE_T = 0.22;       // Abstand, Anzahl Linien, Eisdicke (Welt-Einheiten, überhöht)
   let stage = null, root, g = null, built = null, hover = null;
   const pinned = new Set();   // zusätzlich hervorgehobene Jahre (das gewählte Jahr bleibt)
   const picks = new Set();    // in der Timeline angeklickte Jahre: werden als eigene Ebenen gestapelt (wie beim Cube)
@@ -23,7 +23,9 @@ window.GlacierView = (function () {
     if (picks.size) return [...new Set([...yearsDefault(), ...picks])].sort((a, b) => a - b);   // wie beim Cube: zu den Grundebenen dazu
     return yearsDefault();
   };
-  const yearsDefault = () => { const y = App.state.year; return YEARS.includes(y) || y < YEARS[YEARS.length - 1] ? [...YEARS.filter((x) => x !== y), y].sort((a, b) => a - b) : [...YEARS, y]; };
+  // nach „Clear layers“: nur noch zwei Ebenen, 1970 und das gewählte Jahr
+  let minimal = false;
+  const yearsDefault = () => { const y = App.state.year; if (minimal) return [...new Set([D.FIRST, y])].sort((a, b) => a - b); return YEARS.includes(y) || y < YEARS[YEARS.length - 1] ? [...YEARS.filter((x) => x !== y), y].sort((a, b) => a - b) : [...YEARS, y]; };
 
   // ---------- eine Ebene: Relief wie im Gebiet der Karte (Höhenlinien alle 100 m, Eis dunkelblau) ----------
   function reliefFor(year) {
@@ -117,7 +119,7 @@ window.GlacierView = (function () {
 
   function build(glacier) {
     if (built) { stage.scene.remove(built.group); }
-    g = glacier; pinned.clear(); picks.clear();
+    g = glacier; pinned.clear(); picks.clear(); minimal = false;
     const box = boxFor(g);
     let minE = 1e9;
     for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++)
@@ -161,13 +163,16 @@ window.GlacierView = (function () {
     const topY = ys.length * gap;
     const lid = new THREE.Mesh(new THREE.PlaneGeometry(ref.W, ref.DEP), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
     lid.rotation.x = -Math.PI / 2; lid.position.y = topY;
-    built.group.add(lid, Scene3D.ringLine(built.hw, built.hd, topY, INK, 0.35), brackets(built.hw, built.hd, topY, false));
+    // Rahmen (Deckplatte, Kanten) in eigener Gruppe: wird beim Hineinzoomen mit auseinandergezogen
+    const frame = new THREE.Group(); built.frame = frame; built.topY = topY; built.group.add(frame);
+    frame.add(lid, Scene3D.ringLine(built.hw, built.hd, topY, INK, 0.35), brackets(built.hw, built.hd, topY, false));
     // feine senkrechte Linien an den Ecken
     const p = [];
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => p.push(sx * built.hw, -0.02, sz * built.hd, sx * built.hw, topY, sz * built.hd));
     const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
-    built.group.add(new THREE.LineSegments(fg, new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.18 })));
+    frame.add(new THREE.LineSegments(fg, new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.18 })));
     built.group.position.y = -topY / 2 + 1.5;
+    built.k = 1;
     labelsHtml(); thumbs();
   }
 
@@ -202,18 +207,28 @@ window.GlacierView = (function () {
 
   function place() {
     if (!built || root.hidden) return;
+    // Hineinzoomen = Ebenen gehen auseinander (je näher, desto mehr Abstand)
+    const R0 = 47, rr = stage.orbit.radius, s = Math.max(0, Math.min(1, (R0 - rr) / (R0 * 0.5)));
+    const k = 1 + s * 1.5;
+    if (Math.abs(k - (built.k || 1)) > 1e-3) {
+      built.k = k;
+      built.layers.forEach((L, n) => { L.y = n * built.gap * k; L.grp.position.y = L.y; });
+      if (built.frame) built.frame.scale.y = k;
+      built.group.position.y = -built.topY * k / 2 + 1.5;
+    }
     const w = stage.container.clientWidth, h = stage.container.clientHeight;
     const svg = App.$("ex-lines");
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     const paths = [], rows = [];
     built.layers.forEach((L) => {
-      let best = null;
+      let best = null, right = null;
       [[-built.hw, -built.hd], [built.hw, -built.hd], [built.hw, built.hd], [-built.hw, built.hd]].forEach(([x, z]) => {
         v3.set(x, L.y - 0.02, z); built.group.localToWorld(v3); v3.project(stage.camera);
         const sx = (v3.x * 0.5 + 0.5) * w, sy = (-v3.y * 0.5 + 0.5) * h;
         if (!best || sx < best.x) best = { x: sx, y: sy };
+        if (!right || sx > right.x) right = { x: sx, y: sy };
       });
-      rows.push({ L, x: best.x, y: best.y });
+      rows.push({ L, x: best.x, y: best.y, rx: right.x, ry: right.y });
     });
     // Zeilen von oben nach unten, mindestens ROW px Abstand, damit sich nichts überlappt
     const compact = rows.length > 5, ROW = compact ? 40 : 62, COL = 214;
@@ -228,6 +243,11 @@ window.GlacierView = (function () {
       paths.push(`<path class="${isOn(r.L.key) ? "on" : ""}" d="M${COL},${r.ty} H${COL + 14} L${COL + 26},${r.y} H${r.x - 6}"/><circle class="${isOn(r.L.key) ? "on" : ""}" cx="${r.x - 6}" cy="${r.y}" r="2"/>`);
     });
     svg.innerHTML = paths.join("");
+    // kleine Jahreszahl rechts neben jeder Platte
+    let yl = stage.container.querySelector(".gv-years");
+    if (!yl) { yl = document.createElement("div"); yl.className = "gv-years"; stage.container.appendChild(yl); }
+    const html = rows.map((r) => `<span class="gv-yr${r.L.year === App.state.year ? " now" : ""}${isOn(r.L.key) ? " on" : ""}" style="transform:translate(${(r.rx + 12).toFixed(0)}px,${(r.ry - 7).toFixed(0)}px)">${r.L.year}</span>`).join("");
+    if (yl.innerHTML !== html) yl.innerHTML = html;
   }
 
   // ---------- Höhenkarten rechts ----------
@@ -246,7 +266,7 @@ window.GlacierView = (function () {
     if (!built || g.id !== glacier.id) build(glacier); else layout();
     built.group.visible = true;
   }
-  function hide() { root.hidden = true; if (built) built.group.visible = false; }
+  function hide() { root.hidden = true; if (built) built.group.visible = false; clearYears(); }
 
   // Maus: Ebene leuchtet beim Darüberfahren, Klick führt ins Gebiet mit den Bohrkernen
   function bindPointer() {
@@ -288,7 +308,8 @@ window.GlacierView = (function () {
       cancelAnimationFrame(pending); pending = requestAnimationFrame(layout);   // höchstens einmal pro Frame neu aufbauen
     });
   }
+  function clearYears() { const yl = stage && stage.container.querySelector(".gv-years"); if (yl) yl.innerHTML = ""; }
   function togglePick(y) { picks.has(y) ? picks.delete(y) : picks.add(y); App.emit("pins"); }
-  function clearPicks() { picks.clear(); pinned.clear(); App.emit("pins"); }
-  return { init, show, hide, place, togglePick, clearPicks, picks: () => [...picks], isOn: () => !!built && !root.hidden };
+  function clearPicks() { picks.clear(); pinned.clear(); minimal = true; App.emit("pins"); }
+  return { init, show, hide, place, togglePick, clearPicks, picks: () => [...picks], shown: () => (built && !root.hidden ? yearsShown() : []), isOn: () => !!built && !root.hidden };
 })();

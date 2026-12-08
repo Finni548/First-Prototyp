@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Swiss Glaciers 1970–2026</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./fonts/fonts.css">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ================= Kopfzeile ================= -->
+  <header class="site-header">
+    <a class="logo" href="#home" data-go="home">
+      Swiss<br>Glaciers
+    </a>
+    <nav class="main-nav" aria-label="Hauptnavigation">
+    </nav>
+    <form class="search" id="search" role="search" autocomplete="off">
+      <input id="search-input" list="glacier-list" placeholder="Search glaciers" aria-label="Search glaciers">
+      <datalist id="glacier-list"></datalist>
+      <button type="submit" aria-label="Suchen">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>
+      </button>
+    </form>
+  </header>
+
+  <main class="content">
+    <section class="page page-home is-active state-overview" id="page-home">
+
+      <!-- Kopf jeder Ansicht: Zurück + Pfad, Titel, ein Satz -->
+      <div class="view-head">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <button class="back-btn" id="back-btn" aria-label="Back">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v7a3 3 0 0 1-3 3H6 M10 11l-4 4 4 4"/></svg>
+          </button>
+          <ol id="crumbs"></ol>
+        </nav>
+        <h1 id="view-title">Switzerland’s ice <span class="rotator" aria-live="polite"><span class="rot-word">is melting.</span></span></h1>
+        <p class="view-lede" id="view-lede"></p>
+        <div class="view-toggle" id="view-toggle" role="group" aria-label="Choose view" hidden><button type="button" data-v="area">Area with ice cores</button><button type="button" data-v="layers">Year layers</button></div>
+        <div class="pin-bar" id="pin-bar" hidden><span id="pin-count">1 layer shown</span><button id="pin-clear" type="button">Clear layers</button></div>
+      </div>
+
+      <!-- Startseite: ein Block, Karte oben, Cube unten -->
+      <div class="stack" id="stack">
+        <div class="panel-stage" id="stack-stage"></div>
+        <div class="label-layer pin-layer" id="stack-glabels"></div>
+        <div class="sk-labels" id="stack-labels"></div>
+        <button class="stack-back" id="stack-back" hidden><span aria-hidden="true">↵</span> Back to the cube</button>
+        <section class="ov-story" id="ov-story" aria-live="polite">
+          <p class="st-head"><span class="st-num">01</span><b class="st-title">Map</b></p>
+          <p class="st-text"></p>
+          <p class="st-live"></p>
+          <div class="st-ctrl"><button type="button" class="st-play">Play</button><span class="st-bar"><i></i></span></div>
+          <div class="st-legend"></div>
+          <p class="st-cta"></p>
+          <p class="st-next"></p>
+          <button type="button" class="st-back" hidden>Back to the overview</button>
+        </section>
+        <nav class="ov-dots" id="ov-dots" aria-label="Layers"></nav>
+        <button class="ov-hint" id="ov-hint" type="button"><span>Scroll to open the block</span><i aria-hidden="true"></i></button>
+      </div>
+
+      <!-- Karte -->
+      <div class="panel panel-map" id="panel-map" role="link" tabindex="0" aria-label="Open map">
+        <div class="panel-stage" id="home-map-stage"></div>
+        <div class="label-layer" id="map-labels"></div>
+          <div class="label-layer pin-layer" id="map-pins"></div>
+        <span class="panel-tag">Map</span>
+        <span class="panel-open" aria-hidden="true">Open map</span>
+      </div>
+
+      <!-- Cube -->
+      <div class="panel panel-cube" id="panel-cube" role="button" tabindex="0" aria-label="Open cube">
+        <div class="panel-stage" id="cube-stage"></div>
+        <div class="label-layer" id="cube-labels"></div>
+          <div class="label-layer pin-layer" id="cube-pins" hidden></div>
+        <div class="year-layer" id="cube-years"><svg></svg></div>
+
+        <!-- Gletscher-Ansicht: Ebenen als Explosionszeichnung (Beschriftung links, Höhenkarten rechts) -->
+        <div class="gview" id="gview" hidden>
+          <svg class="ex-lines" id="ex-lines"></svg>
+          <div class="ex-labels" id="ex-labels"></div>
+          <aside class="ex-side" id="ex-side"></aside>
+        </div>
+        <span class="panel-tag" id="cube-tag">Cube</span>
+        <span class="panel-open" aria-hidden="true">Open cube</span>
+      </div>
+
+      <!-- Text der Übersicht -->
+      <div class="home-text card">
+        <p class="lead">A data visualisation of melting Swiss glaciers, 1970–2026.</p>
+        <dl class="stats">
+          <div><dt>Ice since 1970</dt><dd id="st-pct">−50%</dd></div>
+          <div><dt>Left in <span class="yr">2026</span></dt><dd id="st-vol">42.6 km³</dd></div>
+          <div><dt>Gone by 2016</dt><dd id="st-gone">1350 glaciers</dd></div>
+        </dl>
+        <p class="src-note">Data: GLAMOS (2025; 2026 provisional), Swiss Glacier Inventory 1973 · 2016 · 2023. Terrain: swisstopo DHM25/200.</p>
+      </div>
+
+      <!-- Kernbohrung -->
+      <section class="probe" id="probe" hidden aria-label="Ice core">
+        <div class="pr-core" id="pr-core">
+          <div class="pr-head"><span class="badge" id="pr-badge">Placeholder</span><p class="pr-after" id="pr-after"></p></div>
+          <svg id="pr-svg"></svg>
+          <p class="footnote" id="pr-note"></p>
+        </div>
+        <aside class="pr-side">
+          <button class="switch" id="pr-toggle" aria-pressed="false"><span class="sw"><i></i></span>Show measured data</button>
+          <div class="pr-table-wrap" id="pr-table-wrap"><div id="pr-table"></div></div>
+        </aside>
+      </section>
+    </section>
+
+    <!-- Zahlen -->
+    <aside class="info-card card" id="info-card" aria-label="Figures for the selected year">
+      <p class="ic-title" id="info-kicker">Swiss glacier ice, 2026</p>
+      <div class="hero-num"><span id="hero-vol">42.6</span> <small id="hero-unit">km³</small></div>
+      <div class="bar" aria-hidden="true"><span id="hero-bar"></span></div>
+      <p class="sub" id="hero-sub">50% of the 1970 ice</p>
+      <dl class="rows">
+        <div><dt>Since 1970</dt><dd id="loss-total">−42.4 km³</dd></div>
+        <div><dt>This year</dt><dd id="loss-year">−2.5 km³</dd></div>
+        <div id="row-len" hidden><dt>Glacier tongue since 1970</dt><dd id="loss-len">–</dd></div>
+      </dl>
+      <p class="note" id="year-note"></p>
+    </aside>
+
+    <!-- Zahlen-Karte für die hineingezoomten Ebenen der Startseite -->
+    <aside class="info-card card layer-card" id="layer-card" aria-label="About this layer">
+      <p class="ic-title" id="lc-kicker"></p>
+      <div class="hero-num"><span id="lc-num"></span> <small id="lc-unit"></small></div>
+      <div class="bar" aria-hidden="true"><span id="lc-bar"></span></div>
+      <p class="sub" id="lc-sub"></p>
+      <dl class="rows" id="lc-rows"></dl>
+    </aside>
+
+    <div id="tooltip" class="tooltip" role="status"></div>
+  </main>
+
+  <!-- ================= Zeitleiste rechts ================= -->
+  <aside class="timeline" aria-label="Timeline 1970 to 2026">
+    <div class="tl-big" id="tl-big">Year</div>
+    <button class="play" id="play-btn" aria-label="Play">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3v12H5zM12 4h3v12h-3z"/></svg>
+    </button>
+    <!-- Cube: mehrere Jahre gewählt → hier wieder löschen -->
+    <div class="tl-track" id="tl-track" role="slider" tabindex="0" aria-valuemin="1970" aria-valuemax="2026" aria-valuenow="2026" aria-label="Select year">
+      <div class="tl-list" id="tl-list"></div>
+    </div>
+  </aside>
+</div>
+
+<script src="./js/vendor/three.min.js"></script>
+<script src="./js/glamos.js"></script>
+<script src="./js/glamos-points.js"></script>
+<script src="./js/data.js"></script>
+<script src="./js/switzerland.js"></script>
+<script src="./js/terrain-dem.js"></script>
+<script src="./js/scene.js"></script>
+<script src="./js/main.js"></script>
+<script src="./js/timeline.js"></script>
+<script src="./js/home.js"></script>
+<script src="./js/glacierview.js"></script>
+<script src="./js/cubeview.js"></script>
+<script src="./js/mapview.js"></script>
+<script src="./js/stackview.js"></script>
+<script src="./js/probe.js"></script>
+<script>App.start();</script>
+</body>
+</html>

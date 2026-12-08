@@ -9,8 +9,8 @@
   --white:  #f4f5f6;   /* helle Flächen */
   --rule:   #c9cbcf;   /* feine Linie */
   --rule-2: #a9adb3;
-  --ink:    #2a2f37;   /* Schiefer – Text & Strukturlinien */
-  --ink-2:  #777c85;   /* Nebentext */
+  --ink:    #1c2027;   /* Schiefer – Text & Strukturlinien */
+  --ink-2:  #565b64;   /* Nebentext */
   --blue:   #2e48cf;   /* 2026 / gewählt */
   --blue-soft: rgba(46,72,207,.14);
   --ice:    #c8d3f4;
@@ -19,7 +19,7 @@
   /* Schrift: eine Familie */
   --serif: "Montserrat", system-ui, sans-serif;
   --sans:  "Montserrat", system-ui, sans-serif;
-  --fs-xs: 11px;  --fs-s: 14px;  --fs-m: 14px;  --fs-l: 32px;  --fs-xl: 32px;  --fs-xxl: 32px;   /* nur drei Schriftgrössen: 11 / 14 / 32 px */
+  --fs-xs: 12px;  --fs-s: 15px;  --fs-m: 15px;  --fs-l: 34px;  --fs-xl: 34px;  --fs-xxl: 34px;   /* nur drei Schriftgrössen: 12 / 15 / 34 px */
 
   /* Raster */
   --pad: clamp(24px, 3.4vw, 52px);
@@ -792,3 +792,24 @@ body.story-on .page-home .home-text { opacity: 0; pointer-events: none; }
 .page-home.state-overview .home-text { top: 120px !important; width: 264px !important; }
 .state-overview .home-text .stats { column-gap: 14px; margin-top: 8px !important; }
 .page-home.state-overview .home-text { top: 66px !important; }
+/* Gletscher (Year layers): keine Bilder und Linien links, die Jahre stehen in der Timeline */
+.state-glacier #ex-labels, .state-glacier #ex-lines { display: none !important; }
+/* Gletscher (Year layers): mehr Höhe für den Stapel */
+.state-glacier .panel-cube { top: 200px !important; height: calc(100% - 200px - 12px) !important; background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* Gletscher: kleine Jahreszahl rechts an jeder Platte */
+.gv-years { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.gv-yr { position: absolute; left: 0; top: 0; font-size: var(--fs-xs); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gv-yr.now, .gv-yr.on { color: var(--blue); font-weight: 600; }
+.state-glacier .panel-cube .panel-stage { overflow: visible; }
+/* Overview: Beschriftungen links reagieren nicht auf die Maus */
+.state-overview .sk-label.on { color: inherit; }
+.state-overview .sk-label:hover { color: inherit; }
+/* grössere Schrift: Quellen unten rechts, damit die Beschriftungen links Platz haben */
+.state-overview .home-text .src-note { left: auto !important; right: calc(var(--tl-w) + 22px); width: 420px; text-align: right; }
+.state-overview .sk-label { cursor: pointer; }
+/* Overview: keine Timeline, die Fläche reicht bis an den rechten Rand */
+body.no-tl { --tl-w: 0px; }
+body.no-tl .timeline { display: none; }
+body.no-tl .shell { grid-template-columns: 1fr 0; }
+body.no-tl .page-home.state-overview .home-text { right: var(--pad) !important; }
+body.no-tl .ov-dots { right: var(--pad) !important; }

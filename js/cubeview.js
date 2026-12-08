@@ -23,7 +23,7 @@ window.CubeView = (function () {
   const CAM = {
     overview: { theta: 0.6, phi: 1.12, radius: 17, target: [0, 1.9, 0], shift: 0 },
     cube:     { theta: 0.55, phi: 1.12, radius: 13.2, target: [0, 1.3, 0], shift: -0.06 },
-    glacier:  { theta: 0.78, phi: 1.12, radius: 58, target: [0, 1.6, 0], shift: 0.13 }
+    glacier:  { theta: 0.78, phi: 1.12, radius: 47, target: [0, 1.0, 0], shift: 0.04 }   // grösser, ohne Spalte links
   };
 
   // im Hintergrund / klein dreht sich der Würfel weiter
@@ -300,8 +300,8 @@ window.CubeView = (function () {
     App.onChange((s, what) => {
       if (what === "route") setMode(s.mode);
       else updateYear();
-      const gl = s.mode === "glacier" && window.GlacierView, n = gl ? GlacierView.picks().length : pinned.size;
-      App.$("pin-bar").hidden = !((gl || big()) && n);
+      const gl = s.mode === "glacier" && window.GlacierView, n = gl ? GlacierView.shown().length : pinned.size;
+      App.$("pin-bar").hidden = gl ? n <= 2 : !(big() && n);        // Gletscher: Clear führt auf 2 Ebenen zurück
       App.$("pin-count").textContent = n === 1 ? "1 layer shown" : n + " layers shown";
     });
     updateYear();

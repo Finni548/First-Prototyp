@@ -101,7 +101,7 @@ window.StackView = (function () {
     // ---------- 01 Map ----------
     const map = relief({ border: true, nx: 260, vscale: 0.45 });
     P.push({ r: map, key: "map", num: "01", title: "Map",
-      text: () => `All glacier ice in ${App.state.year}. Click to open the map.`,
+      text: () => `All glacier ice in ${App.state.year}.`,
       legend: LG([[SW("background:#2e48cf"), "Glacier ice"], [SW("background:#7f95e3", "pin"), "Glacier with data"], [SW("", "lake"), "Lakes"]]),
       update: (y) => map.setYear(y) });
     const W = map.W, DEP = map.DEP;
@@ -372,7 +372,7 @@ window.StackView = (function () {
         <div class="sk-body"><b class="sk-title">${p.title}</b><p class="sk-text"></p><div class="sk-legend"></div></div>
       </div>`).join("") + `<svg class="sk-lines"></svg>`;
     plates.forEach((p, i) => { p.el = labels.querySelector(`.sk-label[data-i="${i}"]`); p.el.addEventListener("mouseenter", () => setHover(i)); p.el.addEventListener("mouseleave", () => setHover(-1));
-      p.el.addEventListener("click", () => openPlate(i)); });
+      p.el.addEventListener("click", () => { if (story.section() <= 1) jumpFrom(i); else openPlate(i); }); });
 
     // Karten-Pins: einer für jeden Gletscher mit Daten. Name erst beim Darüberfahren, Klick öffnet ihn.
     const map = plates[0], layer = App.$("stack-glabels");
@@ -435,6 +435,7 @@ window.StackView = (function () {
   }
 
   function setHover(i) {
+    i = -1;                 // kein Hover-Effekt mehr: Navigation nur per Scrollen
     hoverPlate = i;
     plates.forEach((p, j) => {
       p.el.classList.toggle("on", j === i);
@@ -495,14 +496,8 @@ window.StackView = (function () {
     };
     el.addEventListener("pointermove", (e) => {
       if (stage.dragging) return;
-      if (story.section() === 6) { const on = onIce(e); el.style.cursor = on ? "pointer" : ""; setHover(-1); App.hideTip(); return; }
-      const p = pick(e);
-      setHover(p ? p.i : -1);
-      el.style.cursor = p ? "pointer" : "";
-      if (p && plates[p.i].isVol) {
-        const yr = vol.yearAt(p.hit.point.y - plates[p.i].y);
-        App.showTip(`<b>${yr}</b>, ${App.fmt(D.vol(yr))} km³ (${App.fmt(D.vol(yr) / D.V0 * 100, 0)}%)<br><span class="t-dim">Click to open the cube</span>`, e);
-      } else App.hideTip();
+      if (focus >= 0) return;
+      el.style.cursor = ""; App.hideTip();   // keine Hervorhebung und kein Hinweis beim Darüberfahren
     });
     el.addEventListener("pointerleave", () => { setHover(-1); App.hideTip(); });
     el.addEventListener("click", (e) => {
@@ -512,6 +507,7 @@ window.StackView = (function () {
       if (story.section() === 6 && onIce(e)) { App.go("cube"); return; }
       if (!p) return;
       if (story.section() === 0) { story.go(1); return; }       // Vollbild: Klick öffnet den Block
+      if (story.section() === 1) { jumpFrom(p.i); return; }      // Überblick: 01 → Map-Seite, 05 → Cube-Seite, sonst zur Ebene
       openPlate(p.i);
       if (focus !== p.i) return;
       if (plates[p.i].isVol) { Timeline.stop(); App.setYear(vol.yearAt(p.hit.point.y - plates[p.i].y)); }
@@ -548,6 +544,12 @@ window.StackView = (function () {
     });
   }
   // Navigation über die Ebenen: oberste = Karten-Weg, unterste = Cube-Weg, dazwischen hineinzoomen
+  // Klick im Überblick: oberste Ebene direkt zur Karte, unterste direkt zum Cube, die anderen zur Ebene
+  function jumpFrom(i) {
+    if (plates[i].key === "map") { App.go("map"); return; }
+    if (plates[i].isVol) { App.go("cube"); return; }
+    story.go(i + 2);
+  }
   function openPlate(i) {
     const p = plates[i];
     if (p.key === "map") { App.go("map"); return; }
@@ -796,8 +798,11 @@ window.StackView = (function () {
       backBtn2.hidden = cur !== LAST;
       bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.s === cur));
       bar.classList.toggle("on", cur >= 1);
-      hint.style.opacity = cur === 0 ? (tr > 0.6 ? 1 : 0) : 0;
-      hint.querySelector("span").textContent = "Scroll to open the block";
+      // Hinweis unten: im Vollbild „Block öffnen“, im Überblick „durch die Ebenen scrollen“
+      hint.style.opacity = cur <= 1 ? (tr > 0.6 ? 1 : 0) : 0;
+      hint.style.pointerEvents = cur <= 1 ? "" : "none";
+      const ht = cur === 0 ? "Scroll to open the block" : "Scroll through the layers";
+      if (hint.querySelector("span").textContent !== ht) hint.querySelector("span").textContent = ht;
     }
     function step(dir) {
       if (lock > 0) return;
@@ -811,7 +816,7 @@ window.StackView = (function () {
       backBtn2.addEventListener("click", () => go(1));
       bar.innerHTML = `<button type="button" data-s="1" class="dot-ov">Overview</button>` + ["01", "02", "03", "04", "05"].map((n, i) => `<button type="button" data-s="${i + 2}">${n}</button>`).join("");
       bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(+b.dataset.s); });
-      hint.addEventListener("click", () => go(1));
+      hint.addEventListener("click", () => go(cur === 0 ? 1 : 2));
       const on = () => App.state.mode === "overview" && focus < 0;
       let acc = 0, accT = 0;
       window.addEventListener("wheel", (e) => {

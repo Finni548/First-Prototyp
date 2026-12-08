@@ -119,7 +119,7 @@ window.Probe = (function () {
       { key: "events", title: "Event layers", at: ev ? depthAt(ev[0]) / m.length : 0.8, side: "R", row: 1,
         text: ev ? `${ev[1]}: such marked layers date the ice exactly and link cores from different sites.` : "Ash, dust and fallout leave marked layers that date the ice exactly." }
     ];
-    const CAP_T = 22, CAP_B = 84;                    // Platz für Beschriftung über / Text unter jedem Fenster
+    const CAP_T = 22, CAP_B = 96;                    // Platz für Beschriftung über / Text unter jedem Fenster
     const S = Math.max(110, Math.min(232, (H - 2 * (CAP_T + CAP_B) - 16) / 2, cx - rw - 150));
     const gapX = Math.max(90, Math.min(200, cx - rw - S - 40));
     const px = { L: cx - rw - gapX - S, R: cx + rw + gapX };
@@ -188,7 +188,7 @@ window.Probe = (function () {
       el("text", { class: "pr-wl", x: X, y: Yp - 8 }, gp).textContent = `${sg.title} · ${fmtM(d1 - d0)} of core`;
       const yrsTxt = yA === yB ? `≈ ${yA}` : `≈ ${Math.min(yA, yB)}–${Math.max(yA, yB)}`;
       el("text", { class: "pr-wl", x: X + S, y: Yp + S + 16, "text-anchor": "end" }, gp).textContent = `${yrsTxt} · ${fmtM(d0)} deep`;
-      const fo = el("foreignObject", { x: X, y: Yp + S + 24, width: S, height: 70 }, gp);
+      const fo = el("foreignObject", { x: X, y: Yp + S + 24, width: S, height: 80 }, gp);
       const div = document.createElement("div"); div.className = "pr-wtext"; div.textContent = sg.text; fo.appendChild(div);
     });
 

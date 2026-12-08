@@ -23,7 +23,7 @@ window.Timeline = (function () {
   function mark() {
     const y = App.state.year;
     const m = App.state.mode;
-    const pins = m === "cube" && window.CubeView ? CubeView.pinnedYears() : m === "glacier" && window.GlacierView ? GlacierView.picks() : [];
+    const pins = m === "cube" && window.CubeView ? CubeView.pinnedYears() : m === "glacier" && window.GlacierView ? GlacierView.shown() : [];   // Gletscher: alle gezeigten Ebenen-Jahre
     list.querySelectorAll(".tl-year").forEach((b) => { b.classList.toggle("is-sel", +b.dataset.year === y); b.classList.toggle("is-pin", pins.includes(+b.dataset.year)); });
     big.textContent = "Year";          // Überschrift der Timeline (das gewählte Jahr ist in der Liste blau)
     track.setAttribute("aria-valuenow", y);
@@ -102,27 +102,22 @@ window.Timeline = (function () {
       const F = focus == null ? span / 2 : focus;
       hotYear = inside && amt > 0.3 ? +bs[Math.max(0, Math.min(n - 1, Math.round(F / pitch)))].dataset.year : null;
       let moving = Math.abs(amt - (inside || dragging ? 1 : 0)) > .002;
+      // genau eine Zahl ist „unter der Maus“: die nächste zur Mausposition (kein Flackern zwischen Nachbarn)
+      const hotIdx = inside && amt > 0.3 ? Math.max(0, Math.min(n - 1, Math.round(F / pitch))) : -1;
       bs.forEach((b, i) => {
-        const x = i * pitch;
-        // örtliche Lupe: nur Zahlen nahe der Maus rücken auseinander, weiter weg und an den Rändern bleibt alles gleichmässig
-        const Wl = 34, edge = Math.min(1, F / (Wl * 1.6), (span - F) / (Wl * 1.6));
-        const A = 40 * amt * Math.max(0.35, edge);
-        const u = (x - F) / Wl, e2 = Math.exp(-u * u / 2);
-        const y = Math.max(0, Math.min(span, x + A * u * e2));
-        const g1 = 1 + (A / Wl) * (1 - u * u) * e2;            // örtlicher Abstand (relativ)
-        const q = (y - F) / SIG, f = amt * Math.exp(-q * q);
+        const y = i * pitch;                                  // feste Plätze: nichts verschiebt sich
         const sel = b.classList.contains("is-sel") || b.classList.contains("is-pin");
         const dec = b.classList.contains("dec");
-        const gap = pitch * g1;
-        const hot = !scrolling && hoverOn && f > 0.6;       // die Zahl direkt unter der Maus
+        const hot = i === hotIdx;
+        const f = hot ? 1 : 0;
         const yv = +b.dataset.year;
         const near = (yy) => yy != null && yy !== yv && Math.abs(yy - yv) <= 2;
-        // Jahrzehnt-Zahl direkt neben der gewählten / gezeigten Zahl kurz ausblenden (keine Überlappung)
+        // Jahrzehnt-Zahl direkt neben der gewählten / gezeigten Zahl ausblenden (keine Überlappung)
         const oT = sel || hot ? 1 : dec ? (near(App.state.year) || near(hotYear) ? 0 : 1) : 0;
-        const tg = { y, s: 1 + f * .5 + (sel ? .18 : 0), x: -f * 12 - (sel ? 6 : 0), o: oT };
+        const tg = { y, s: 1 + f * .35 + (sel && !hot ? .18 : 0), x: -f * 8 - (sel && !hot ? 6 : 0), o: oT };
         let c = st.get(b);
         if (!c) { c = { ...tg }; st.set(b, c); }
-        c.y = lerp(c.y, tg.y, K(.32)); c.s = lerp(c.s, tg.s, K(.22)); c.x = lerp(c.x, tg.x, K(.22)); c.o = lerp(c.o, tg.o, K(.18));
+        c.y = lerp(c.y, tg.y, K(.32)); c.s = lerp(c.s, tg.s, K(.22)); c.x = lerp(c.x, tg.x, K(.22)); c.o = lerp(c.o, tg.o, K(.3));
         if (Math.abs(c.y - tg.y) > .2 || Math.abs(c.s - tg.s) > .002 || Math.abs(c.o - tg.o) > .01 || Math.abs(c.x - tg.x) > .1) moving = true;
         b.style.transform = `translate(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px) scale(${c.s.toFixed(3)})`;
         b.style.setProperty("--o", c.o.toFixed(3));
@@ -171,7 +166,7 @@ window.Timeline = (function () {
       if (e.key === " " && e.target === document.body) { e.preventDefault(); isPlaying() ? stop() : play({ loop: true }); }
     });
     playBtn.addEventListener("click", () => (isPlaying() ? stop() : play({ loop: App.state.mode === "cube" })));
-    App.onChange(mark);
+    App.onChange((s, what) => { mark(); if (what === "route") requestAnimationFrame(() => { mark(); ask(); }); });   // nach dem Seitenwechsel nochmals (Gletscher-Ebenen stehen dann fest)
     mark();
   }
 
