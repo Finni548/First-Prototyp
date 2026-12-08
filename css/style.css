@@ -19,7 +19,7 @@
   /* Schrift: eine Familie */
   --serif: "Montserrat", system-ui, sans-serif;
   --sans:  "Montserrat", system-ui, sans-serif;
-  --fs-xs: 12px;  --fs-s: 15px;  --fs-m: 15px;  --fs-l: 34px;  --fs-xl: 34px;  --fs-xxl: 34px;   /* nur drei Schriftgrössen: 12 / 15 / 34 px */
+  --fs-xs: 12px; --fs-xxs: 10px;  --fs-s: 15px;  --fs-m: 15px;  --fs-l: 34px;  --fs-xl: 34px;  --fs-xxl: 34px;   /* Schriftgrössen: 10 (nur Quellen) / 12 / 15 / 34 px */
 
   /* Raster */
   --pad: clamp(24px, 3.4vw, 52px);
@@ -813,3 +813,6 @@ body.no-tl .timeline { display: none; }
 body.no-tl .shell { grid-template-columns: 1fr 0; }
 body.no-tl .page-home.state-overview .home-text { right: var(--pad) !important; }
 body.no-tl .ov-dots { right: var(--pad) !important; }
+
+/* Quellenangabe auf der Overview kleiner */
+.state-overview .home-text .src-note { font-size: var(--fs-xxs) !important; line-height: 1.45; letter-spacing: .01em; }
