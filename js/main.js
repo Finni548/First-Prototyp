@@ -30,6 +30,7 @@ window.App = (function () {
     const [r, id, core] = (route || "home").split("/");
     let mode = r === "home" ? "overview" : r;
     if (!MODES.includes(mode)) mode = "overview";
+    if (mode === "probe") mode = "area";   // Eiskern-Seite entfernt: alte Links führen zum Gebiet
     if (["glacier", "area", "probe"].includes(mode) && !glacierById(id)) mode = "overview";
     state.page = "home";
     state.mode = mode;
@@ -126,7 +127,6 @@ window.App = (function () {
     CubeView.init();
     MapView.init();
     StackView.init();
-    Probe.init();
 
     go(location.hash.replace("#", "") || "home");
   }

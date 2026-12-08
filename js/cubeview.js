@@ -73,6 +73,7 @@ window.CubeView = (function () {
     addHitBox(gcube);
     gcores = gcube.peaks.slice(0, 3).map((peak, i) => {
       const mesh = Scene3D.makeCore(0.5, 0.06);
+      mesh.visible = false;   // keine Bohrkerne mehr
       gcube.group.add(mesh);
       return { mesh, peak, n: i + 1 };
     });

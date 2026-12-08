@@ -288,7 +288,7 @@ window.GlacierView = (function () {
       const L = pick(e), key = L ? L.key : null;
       stage.renderer.domElement.style.cursor = L ? "pointer" : "";
       if (key !== hover) { hover = key; mark(); }
-      if (L) App.showTip(`<b>${L.year}</b><br><span class="t-dim">Click to open the area with its ice cores</span>`, e); else App.hideTip();
+      if (L) App.showTip(`<b>${L.year}</b><br><span class="t-dim">Click to open the area</span>`, e); else App.hideTip();
     });
     document.addEventListener("click", (e) => {
       if (!built || root.hidden || App.state.mode !== "glacier" || e.target !== stage.renderer.domElement) return;

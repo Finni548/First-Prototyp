@@ -50,14 +50,7 @@ window.MapView = (function () {
     const r = Scene3D.buildRelief({ ...box, nx: 170, width: 10, vscale: 3.2, floor: minE - 250, base: -0.25,
       glassH: 3.0, glassOpacity: 0.25, glassTint: 0.1, iceExag: 1.25, outsideFade: false, glacierMargin: 0,
       iceAlt: [1900, 2800], iceAltFloor: 0, contours: 100 });
-    const cores = coresFor(g).map((c) => {
-      const mesh = Scene3D.makeCore(c.real ? 0.7 : 0.5, c.real ? 0.085 : 0.065);
-      mesh.position.set(r.lonToX(c.lon), r.heightAt(c.lon, c.lat), r.latToZ(c.lat));
-      mesh.userData.core = c.id;
-      if (c.real) mesh.children.forEach((m) => m.material && m.material.color && m.material.color.set && m.geometry.type !== "CylinderGeometry" && m.material.color.set("#2a2f37"));
-      r.group.add(mesh);
-      return { c, mesh };
-    });
+    const cores = [];   // Bohrkerne entfernt (keine Eiskern-Seite mehr)
     stage.scene.add(r.group);
     area = { r, cores, g };
     areaId = g.id;

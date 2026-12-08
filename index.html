@@ -41,7 +41,7 @@
         </nav>
         <h1 id="view-title">Switzerland’s ice <span class="rotator" aria-live="polite"><span class="rot-word">is melting.</span></span></h1>
         <p class="view-lede" id="view-lede"></p>
-        <div class="view-toggle" id="view-toggle" role="group" aria-label="Choose view" hidden><button type="button" data-v="area">Area with ice cores</button><button type="button" data-v="layers">Year layers</button></div>
+        <div class="view-toggle" id="view-toggle" role="group" aria-label="Choose view" hidden><button type="button" data-v="area">Area</button><button type="button" data-v="layers">Year layers</button></div>
         <div class="pin-bar" id="pin-bar" hidden><span id="pin-count">1 layer shown</span><button id="pin-clear" type="button">Clear layers</button></div>
       </div>
 
@@ -103,17 +103,6 @@
       </div>
 
       <!-- Kernbohrung -->
-      <section class="probe" id="probe" hidden aria-label="Ice core">
-        <div class="pr-core" id="pr-core">
-          <div class="pr-head"><span class="badge" id="pr-badge">Placeholder</span><p class="pr-after" id="pr-after"></p></div>
-          <svg id="pr-svg"></svg>
-          <p class="footnote" id="pr-note"></p>
-        </div>
-        <aside class="pr-side">
-          <button class="switch" id="pr-toggle" aria-pressed="false"><span class="sw"><i></i></span>Show measured data</button>
-          <div class="pr-table-wrap" id="pr-table-wrap"><div id="pr-table"></div></div>
-        </aside>
-      </section>
     </section>
 
     <!-- Zahlen -->
@@ -170,7 +159,6 @@
 <script src="js/cubeview.js"></script>
 <script src="js/mapview.js"></script>
 <script src="js/stackview.js"></script>
-<script src="js/probe.js"></script>
 <script>App.start();</script>
 </body>
 </html>
