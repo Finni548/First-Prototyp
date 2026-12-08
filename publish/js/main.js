@@ -61,17 +61,19 @@ window.App = (function () {
     const y = state.year;
     const g = ["glacier", "area", "probe"].includes(state.mode) ? glacierById(state.glacier) : null;
     if (g) {
-      const a = D.area(g, y), a0 = D.area(g, D.FIRST), prev = y > D.FIRST ? D.area(g, y - 1) : a;
+      const a = D.area(g, y), a0 = g.a1973, prev = y > D.FIRST ? D.area(g, y - 1) : a;   // Bezug: erstes Inventar SGI 1973
       $("info-kicker").textContent = `${g.name}, area`;
       $("hero-vol").textContent = a > 0 ? fmt(a) : "0";
       $("hero-unit").textContent = "km²";
       $("hero-bar").style.width = (a / a0 * 100) + "%";
-      $("hero-sub").textContent = a > 0 ? `${fmt(a / a0 * 100, 0)}% of the 1970 area left (between the inventories 1973, 2016 and 2023 interpolated).` : g.goneText + ".";
+      $("hero-sub").textContent = a > 0 ? `${fmt(a / a0 * 100, 0)}% of the 1973 area (Swiss Glacier Inventory). Years between the inventories 1973, 2016 and 2023 are interpolated, before 1973 and after 2023 estimated.` : g.goneText + ".";
+      $("lbl-total").textContent = "Since 1973";
       $("loss-total").textContent = signed(a - a0) + " km²";
       $("loss-year").textContent = y === D.FIRST ? "First year" : signed(a - prev, 2) + " km²";
     } else {
       const v = D.vol(y), pct = v / D.V0 * 100, lost = v - D.V0;
       $("info-kicker").textContent = "Swiss glacier ice";
+      $("lbl-total").textContent = "Since 1970";
       $("hero-vol").textContent = fmt(v);
       $("hero-unit").textContent = "km³";
       $("hero-bar").style.width = pct + "%";

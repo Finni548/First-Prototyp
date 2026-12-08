@@ -233,7 +233,7 @@ window.StackView = (function () {
         d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
       }
       ctxS.putImageData(imgS, 0, 0); sunPlate.tex.needsUpdate = true;
-      P[1].stat = `${Math.round(iceN / Math.max(1, ice) * 100)}% of the ice lies in the shade.`;
+      P[1].stat = `${Math.round(iceN / Math.max(1, ice) * 100)}% of the ice lies on shady north-facing slopes.`;
       P[1].card = { kicker: `Ice in the shade, ${y}`, num: Math.round(iceN / Math.max(1, ice) * 100), unit: "% on north slopes",
         bar: iceN / Math.max(1, ice),
         sub: "Glaciers last longest where the sun reaches them least. Light and shade are modelled from the swisstopo terrain, with the sun in the south.",
@@ -671,7 +671,7 @@ window.StackView = (function () {
     }
     const TEXT = [
       { t: "Map", s: () => `Glacier ice across Switzerland. Pick any year from 1970 to today in the timeline.`,
-        live: (r) => `<b>${r.year}</b> · ${App.fmt(D.chArea(r.year), 0)} km² of ice`, cta: "Click the map to explore it" },
+        live: (r) => `<b>${r.year}</b> · ${r.year > 2025 ? "≈ " : ""}${App.fmt(D.chArea(r.year), 0)} km² of ice${r.year > 2025 ? " (estimate)" : ""}`, cta: "Click the map to explore it" },
       { t: "Sun and shade", s: () => `Ice lasts longest where the sun reaches it least. Light and shade are modelled from the terrain, with the sun in the south.`,
         live: (r) => r.clock ? `<b>${r.clock}</b> · ${r.dark}% of the ice in the shade` : `Sun from the south, at noon`, cta: "Click the layer to look closer" },
       { t: "Meltwater", s: () => `From every patch of ice the water finds the steepest way down into the valleys and rivers.`,

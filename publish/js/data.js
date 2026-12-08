@@ -129,7 +129,7 @@ window.GLACIER_DATA = (function () {
   for (let y = FIRST; y <= LAST; y++) years.push(y);
 
   const V0 = volume[FIRST];
-  const BIELERSEE = 1.2; // km³ – Vergleichsgrösse (SRF/GLAMOS)
+  const BIELERSEE = 1.12; // km³ – Volumen Bielersee (BAFU / Eawag)
 
   function vol(y) { return volume[y]; }
   function change(y) { return y > FIRST ? volume[y] - volume[y - 1] : 0; }

@@ -13,7 +13,7 @@ Static website, no installation needed. Open `index.html` through any web server
 
 ## Data sources
 
-- **GLAMOS – Glacier Monitoring Switzerland:** Swiss-wide mass balance and ice volume (release 2025, value for 2026 provisional), length changes, list of vanished glaciers. https://www.glamos.ch
+- **GLAMOS – Glacier Monitoring Switzerland:** Swiss-wide mass balance and ice volume (release 2025; the value for 2026 follows the GLAMOS annual report of 1 October 2026: −5.5 % of the volume), length changes, list of vanished glaciers. https://www.glamos.ch
 - **Swiss Glacier Inventory (SGI) 1973, 2016 and 2023** (via GLAMOS): glacier outlines and areas, simplified to approx. 25 m.
 - **swisstopo DHM25/200** digital height model (Open Data): terrain relief. https://www.swisstopo.admin.ch
 - **Swiss border and lakes:** swisstopo via the npm package "swiss-maps".
